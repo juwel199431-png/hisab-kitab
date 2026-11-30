@@ -66,6 +66,10 @@ export interface Transaction {
   voucherNo?: string; // for vouchers
   paymentMethod?: string;
   paymentStatus?: 'paid' | 'unpaid'; // For Emdad Bhai expense collection tracking
+  // Shaker Bhai Salary fund loan tracking (optional, backwards-compatible)
+  bossEntryKind?: 'expense' | 'loan_given' | 'loan_return';
+  borrowerName?: string;
+  relatedLoanId?: string;
   createdAt: string;
 }
 
@@ -157,6 +161,7 @@ export interface KuwaitPayableTransaction {
 export interface AppData {
   version: number;
   lastUpdated: string;
+  kwdRate?: number;
   banks: BankAccount[];
   savingsAccounts: DpsInsuranceAccount[];
   loans: LoanRecord[];

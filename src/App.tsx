@@ -25,7 +25,7 @@ import { PinLockScreen } from './components/Security/PinLockScreen';
 import { SecurityPinModal } from './components/Security/SecurityPinModal';
 import { WelcomeIntroScreen } from './components/Common/WelcomeIntroScreen';
 import { ThemeCustomizer } from './components/Theme/ThemeCustomizer';
-import { Plus, Tags, CloudUpload } from 'lucide-react';
+import { Plus, Tags, CloudUpload, Cloud, RefreshCw, AlertTriangle, X } from 'lucide-react';
 
 const MainAppContent: React.FC = () => {
   const {
@@ -41,7 +41,28 @@ const MainAppContent: React.FC = () => {
     isWelcomeIntroOpen,
     setIsWelcomeIntroOpen,
     setIsThemeModalOpen,
+    isCloudAuthLoading,
+    isCloudOwnerVerified,
+    cloudSyncError,
+    isCloudSyncing,
+    signInToCloud,
+    syncWithCloudNow,
+    setIsPinModalOpen,
   } = useFinance();
+
+  const [isSyncBannerDismissed, setIsSyncBannerDismissed] = React.useState(false);
+  const [isSigningInQuick, setIsSigningInQuick] = React.useState(false);
+
+  const handleQuickCloudSignIn = async () => {
+    setIsSigningInQuick(true);
+    try {
+      await signInToCloud();
+    } catch {
+      setIsPinModalOpen(true);
+    } finally {
+      setIsSigningInQuick(false);
+    }
+  };
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
@@ -50,6 +71,65 @@ const MainAppContent: React.FC = () => {
 
       {/* Top Bar Navigation */}
       <Header />
+
+      {/* Live Cloud Sync Alert Strip (Alerts mobile/PC if signed out or sync error occurs) */}
+      {!isCloudAuthLoading && (!isCloudOwnerVerified || cloudSyncError) && !isSyncBannerDismissed && (
+        <div className="no-print border-b border-amber-200/80 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/40 px-4 sm:px-6 py-2">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-medium min-w-0">
+              {cloudSyncError ? (
+                <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              ) : (
+                <Cloud className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              )}
+              <span className="truncate sm:whitespace-normal">
+                {cloudSyncError
+                  ? cloudSyncError
+                  : lang === 'bn'
+                  ? 'মোবাইল ও পিসিতে রিয়েল-টাইমে একই হিসাব দেখতে আপনার Google অ্যাকাউন্ট দিয়ে সিঙ্ক চালু করুন।'
+                  : 'Sign in with Google on this device to keep Mobile & PC balances synced in real time.'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {!isCloudOwnerVerified ? (
+                <button
+                  type="button"
+                  disabled={isSigningInQuick}
+                  onClick={handleQuickCloudSignIn}
+                  className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-bold text-[11px] cursor-pointer transition-colors shadow-2xs"
+                >
+                  {isSigningInQuick
+                    ? lang === 'bn'
+                      ? 'সাইন-ইন হচ্ছে...'
+                      : 'Signing in...'
+                    : lang === 'bn'
+                    ? 'সিঙ্ক চালু করুন'
+                    : 'Enable Live Sync'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isCloudSyncing}
+                  onClick={() => syncWithCloudNow()}
+                  className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                >
+                  <RefreshCw className={`w-3 h-3 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+                  <span>{lang === 'bn' ? 'পুনরায় সিঙ্ক করুন' : 'Retry Sync'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setIsSyncBannerDismissed(true)}
+                className="p-1 text-amber-700/70 dark:text-amber-300/70 hover:text-amber-900 dark:hover:text-white cursor-pointer"
+                aria-label="Dismiss"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Main Viewport Container */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 pb-20 overflow-x-clip">

@@ -20,6 +20,7 @@ import {
   Palette,
   SlidersHorizontal,
   Play,
+  RefreshCw,
 } from 'lucide-react';
 import { AccountSection } from '../types/finance';
 import { LiveGreetingClock } from './Common/LiveGreetingClock';
@@ -54,7 +55,10 @@ export const Header: React.FC = () => {
     isCloudAuthLoading,
     cloudSyncError,
     isCloudSynced,
-    forcePushToCloud,
+    isCloudSyncing,
+    hasPendingLocalSync,
+    lastCloudSyncTime,
+    syncWithCloudNow,
     setIsWelcomeIntroOpen,
     setIsThemeModalOpen,
     themePrefs,
@@ -82,12 +86,13 @@ export const Header: React.FC = () => {
     };
   }, [isMenuOpen]);
 
-  const handleSyncClick = () => {
+  const handleSyncClick = async () => {
     if (!isCloudOwnerVerified) {
       setIsPinModalOpen(true);
       return;
     }
-    forcePushToCloud();
+    if (isCloudSyncing) return;
+    await syncWithCloudNow();
     setJustSynced(true);
     setTimeout(() => setJustSynced(false), 2000);
   };
@@ -229,6 +234,7 @@ export const Header: React.FC = () => {
           {/* 1. Quiet Live Sync Pill */}
           <button
             onClick={handleSyncClick}
+            disabled={isCloudSyncing}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded-full transition-all border whitespace-nowrap cursor-pointer ${
               isCloudAuthLoading
                 ? 'text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/80'
@@ -236,49 +242,66 @@ export const Header: React.FC = () => {
                 ? 'text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/50 hover:bg-amber-100/80 border-amber-200/80 dark:border-amber-800/70'
                 : cloudSyncError
                 ? 'text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/50 border-rose-200/80 dark:border-rose-800/70'
-                : justSynced
+                : hasPendingLocalSync
+                ? 'text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/50 border-amber-200/80 dark:border-amber-800/70'
+                : justSynced && isCloudSynced
                 ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
                 : 'text-slate-700 dark:text-slate-200 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 border-slate-200/80 dark:border-slate-700/80'
             }`}
             title={
               !isCloudOwnerVerified
                 ? lang === 'bn'
-                  ? 'ক্লাউড সিঙ্ক করতে Google অ্যাকাউন্টে সাইন-ইন করুন'
-                  : 'Sign in with Google to sync'
+                  ? 'মোবাইল ও পিসিতে সিঙ্ক করতে Google অ্যাকাউন্টে সাইন-ইন করুন'
+                  : 'Sign in with Google to sync mobile & PC'
                 : cloudSyncError
                 ? cloudSyncError
+                : hasPendingLocalSync
+                ? lang === 'bn'
+                  ? 'লোকাল পরিবর্তন ক্লাউডে সিঙ্ক বাকি (ক্লিক করে সিঙ্ক করুন)'
+                  : 'Pending local changes (Click to sync)'
                 : lang === 'bn'
-                ? 'ক্লাউড সিঙ্ক সক্রিয় (ক্লিক করে সিঙ্ক করুন)'
-                : 'Cloud Sync Active (Click to sync)'
+                ? `ক্লাউড সিঙ্ক সক্রিয়${lastCloudSyncTime ? ` (${lastCloudSyncTime.toLocaleTimeString()})` : ''} — ক্লিক করে এখনই রিফ্রেশ করুন`
+                : `Cloud Sync Active${lastCloudSyncTime ? ` (${lastCloudSyncTime.toLocaleTimeString()})` : ''} — Click to refresh`
             }
           >
             {isCloudAuthLoading ? (
-              <span>{lang === 'bn' ? '...' : '...'}</span>
+              <span>...</span>
             ) : !isCloudOwnerVerified ? (
               <>
                 <Lock className="w-3 h-3 shrink-0" />
                 <span>{lang === 'bn' ? 'সাইন-ইন' : 'Login'}</span>
               </>
+            ) : isCloudSyncing ? (
+              <>
+                <RefreshCw className="w-3 h-3 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
+                <span>{lang === 'bn' ? 'সিঙ্ক হচ্ছে...' : 'Syncing...'}</span>
+              </>
             ) : (
               <>
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    justSynced
+                    justSynced && isCloudSynced
                       ? 'bg-white'
                       : cloudSyncError
                       ? 'bg-rose-500'
+                      : hasPendingLocalSync
+                      ? 'bg-amber-500'
                       : 'bg-emerald-500'
                   }`}
                 />
                 <span>
-                  {justSynced
+                  {cloudSyncError
+                    ? lang === 'bn'
+                      ? 'সিঙ্ক ত্রুটি'
+                      : 'Sync Err'
+                    : hasPendingLocalSync
+                    ? lang === 'bn'
+                      ? 'সিঙ্ক বাকি'
+                      : 'Pending'
+                    : justSynced && isCloudSynced
                     ? lang === 'bn'
                       ? 'সিঙ্কড!'
                       : 'Synced!'
-                    : cloudSyncError
-                    ? lang === 'bn'
-                      ? 'ত্রুটি'
-                      : 'Err'
                     : lang === 'bn'
                     ? 'সিঙ্কড'
                     : 'Synced'}

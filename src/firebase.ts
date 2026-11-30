@@ -5,30 +5,56 @@ import {
   signInWithPopup,
   signOut,
   onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
   User,
 } from 'firebase/auth';
 import {
   getFirestore,
+  initializeFirestore,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   doc,
   onSnapshot,
   setDoc,
   getDocFromServer,
   serverTimestamp,
+  Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 import { AppData } from './types/finance';
-import { validateAndSanitizeAppData } from './utils/storage';
+import { getLedgerFingerprint, validateAndSanitizeAppData } from './utils/storage';
 
 // Initialize Firebase App
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// Initialize Firestore with exact Database ID from config
-export const db = firebaseConfig.firestoreDatabaseId
-  ? getFirestore(app, firebaseConfig.firestoreDatabaseId)
-  : getFirestore(app);
+// Initialize Firestore with exact Database ID + resilient auto-detected long polling for mobile networks
+function createFirestoreInstance(): Firestore {
+  const dbId = firebaseConfig.firestoreDatabaseId || undefined;
+  try {
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      dbId
+    );
+  } catch {
+    return dbId ? getFirestore(app, dbId) : getFirestore(app);
+  }
+}
 
-// Initialize Firebase Auth & Google Provider
+export const db = createFirestoreInstance();
+
+// Initialize Firebase Auth & persistent local session for Mobile PWA + Desktop
 export const auth = getAuth(app);
+setPersistence(auth, browserLocalPersistence).catch(() => {
+  // Fallback handled automatically by Firebase Auth
+});
+
 const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -36,7 +62,7 @@ export const AUTHORIZED_OWNER_EMAIL = 'juwel199431@gmail.com';
 const LEDGER_DOC_ID = 'main';
 const MAX_PAYLOAD_BYTES = 980000; // Strict boundary matching firebase-blueprint.json
 
-let lastSentPayloadHash: string | null = null;
+let lastCloudFingerprint: string | null = null;
 let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let isInitialSyncCompleted = false;
 
@@ -135,8 +161,12 @@ export async function signInCloudWithGoogle(): Promise<User> {
 }
 
 export async function signOutCloud(): Promise<void> {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
   isInitialSyncCompleted = false;
-  lastSentPayloadHash = null;
+  lastCloudFingerprint = null;
   await signOut(auth);
 }
 
@@ -152,12 +182,67 @@ export function subscribeToAuthChanges(callback: (user: User | null) => void): (
   });
 }
 
+function parseSnapshotPayload(rawDoc: Record<string, unknown> | undefined): {
+  data: AppData | null;
+  syncTime: Date;
+} {
+  let syncTime = new Date();
+  const rawUpdatedAt = rawDoc?.updatedAt as { toDate?: () => Date } | undefined;
+  if (rawUpdatedAt && typeof rawUpdatedAt.toDate === 'function') {
+    syncTime = rawUpdatedAt.toDate();
+  }
+
+  if (rawDoc && typeof rawDoc.payload === 'string') {
+    const parsedRaw = JSON.parse(rawDoc.payload);
+    const validated = validateAndSanitizeAppData(parsedRaw);
+    return { data: validated, syncTime };
+  }
+  return { data: null, syncTime };
+}
+
+/**
+ * Fetches the authoritative cloud ledger directly from the Firestore server (bypassing local cache).
+ */
+export async function pullCloudLedgerFromServer(): Promise<{
+  exists: boolean;
+  data: AppData | null;
+  syncTime: Date | null;
+}> {
+  const currentUser = auth.currentUser;
+  if (!isAuthorizedCloudOwner(currentUser)) {
+    throw new Error('ক্লাউড সিঙ্ক করতে আপনার অনুমোদিত Google অ্যাকাউন্টে সাইন-ইন করুন।');
+  }
+
+  const path = `financialLedgers/${LEDGER_DOC_ID}`;
+  try {
+    const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
+    const serverSnap = await getDocFromServer(ledgerRef);
+
+    if (!serverSnap.exists()) {
+      isInitialSyncCompleted = true;
+      return { exists: false, data: null, syncTime: null };
+    }
+
+    const { data: validated, syncTime } = parseSnapshotPayload(serverSnap.data());
+    isInitialSyncCompleted = true;
+
+    if (validated) {
+      lastCloudFingerprint = getLedgerFingerprint(validated);
+      return { exists: true, data: validated, syncTime };
+    }
+
+    return { exists: true, data: null, syncTime };
+  } catch (err) {
+    throw buildFirestoreError(err, OperationType.GET, path);
+  }
+}
+
 /**
  * Subscribe to real-time changes from the owner-locked cloud ledger.
  * Strictly requires verified owner authentication.
  */
 export function subscribeToCloudLedger(
-  onDataReceived: (cloudData: AppData) => void,
+  onDataReceived: (cloudData: AppData, syncTime: Date) => void,
   onInitialEmpty?: () => void,
   onError?: (err: Error) => void
 ): () => void {
@@ -167,14 +252,46 @@ export function subscribeToCloudLedger(
     return () => {};
   }
 
+  let isDisposed = false;
   const path = `financialLedgers/${LEDGER_DOC_ID}`;
+
   try {
     const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
 
     const unsubscribe = onSnapshot(
       ledgerRef,
-      (docSnap) => {
+      async (docSnap) => {
+        if (isDisposed) return;
+
         if (!docSnap.exists()) {
+          // CRITICAL: Never trust an offline cache miss before checking the live server,
+          // otherwise a mobile device starting offline/stale could overwrite the cloud ledger!
+          if (docSnap.metadata.fromCache) {
+            try {
+              const serverSnap = await getDocFromServer(ledgerRef);
+              if (isDisposed) return;
+              if (serverSnap.exists()) {
+                isInitialSyncCompleted = true;
+                try {
+                  const { data: validated, syncTime } = parseSnapshotPayload(serverSnap.data());
+                  if (validated) {
+                    const fp = getLedgerFingerprint(validated);
+                    if (fp !== lastCloudFingerprint) {
+                      lastCloudFingerprint = fp;
+                      onDataReceived(validated, syncTime);
+                    }
+                  }
+                } catch (parseErr) {
+                  console.error('Failed to parse server ledger payload:', parseErr);
+                }
+                return;
+              }
+            } catch {
+              // Server unreachable right now; keep waiting for live snapshot
+              return;
+            }
+          }
+
           isInitialSyncCompleted = true;
           if (onInitialEmpty) {
             onInitialEmpty();
@@ -182,39 +299,97 @@ export function subscribeToCloudLedger(
           return;
         }
 
-        const data = docSnap.data();
         isInitialSyncCompleted = true;
 
-        if (data && typeof data.payload === 'string') {
-          if (data.payload === lastSentPayloadHash) {
-            return;
-          }
-
-          try {
-            const parsedRaw = JSON.parse(data.payload);
-            const validated = validateAndSanitizeAppData(parsedRaw);
-            if (validated) {
-              lastSentPayloadHash = data.payload;
-              onDataReceived(validated);
+        try {
+          const { data: validated, syncTime } = parseSnapshotPayload(docSnap.data());
+          if (validated) {
+            const incomingFingerprint = getLedgerFingerprint(validated);
+            if (incomingFingerprint === lastCloudFingerprint) {
+              return;
             }
-          } catch (parseErr) {
-            console.error('Failed to parse cloud ledger payload:', parseErr);
+            lastCloudFingerprint = incomingFingerprint;
+            onDataReceived(validated, syncTime);
           }
+        } catch (parseErr) {
+          console.error('Failed to parse cloud ledger payload:', parseErr);
         }
       },
       (error) => {
+        if (isDisposed) return;
         const structuredErr = buildFirestoreError(error, OperationType.GET, path);
         isInitialSyncCompleted = true;
         if (onError) onError(structuredErr);
       }
     );
 
-    return unsubscribe;
+    return () => {
+      isDisposed = true;
+      unsubscribe();
+    };
   } catch (err) {
     const structuredErr = buildFirestoreError(err, OperationType.GET, path);
     isInitialSyncCompleted = true;
     if (onError) onError(structuredErr);
     return () => {};
+  }
+}
+
+export function cancelPendingCloudPush(): void {
+  if (saveDebounceTimer) {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = null;
+  }
+}
+
+/**
+ * Immediately uploads the given ledger snapshot to Firestore and resolves when persisted.
+ */
+export async function pushToCloudLedgerNow(
+  data: AppData,
+  force: boolean = false
+): Promise<Date | null> {
+  const user = auth.currentUser;
+  if (!isAuthorizedCloudOwner(user) || !user?.email) {
+    return null;
+  }
+
+  cancelPendingCloudPush();
+
+  const path = `financialLedgers/${LEDGER_DOC_ID}`;
+  const prevFingerprint = lastCloudFingerprint;
+
+  try {
+    const fingerprint = getLedgerFingerprint(data);
+    if (fingerprint === lastCloudFingerprint && !force) {
+      return null;
+    }
+
+    const payloadString = JSON.stringify(data);
+    if (payloadString.length > MAX_PAYLOAD_BYTES) {
+      throw new Error('Cloud ledger payload exceeds 1MB Firestore document limit.');
+    }
+
+    lastCloudFingerprint = fingerprint;
+    const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
+
+    await setDoc(
+      ledgerRef,
+      {
+        ledgerId: LEDGER_DOC_ID,
+        ownerUid: user.uid,
+        ownerEmail: user.email,
+        payload: payloadString,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+
+    return new Date();
+  } catch (err) {
+    // Roll back fingerprint on failure so future retries aren't skipped
+    lastCloudFingerprint = prevFingerprint;
+    throw buildFirestoreError(err, OperationType.WRITE, path);
   }
 }
 
@@ -224,7 +399,8 @@ export function subscribeToCloudLedger(
 export function pushToCloudLedger(
   data: AppData,
   force: boolean = false,
-  onError?: (err: Error) => void
+  onError?: (err: Error) => void,
+  onSuccess?: (syncTime: Date) => void
 ): void {
   const currentUser = auth.currentUser;
   if (!isAuthorizedCloudOwner(currentUser) || !currentUser?.email) {
@@ -240,39 +416,16 @@ export function pushToCloudLedger(
   }
 
   saveDebounceTimer = setTimeout(async () => {
-    const user = auth.currentUser;
-    if (!isAuthorizedCloudOwner(user) || !user?.email) {
-      return;
-    }
-
-    const path = `financialLedgers/${LEDGER_DOC_ID}`;
+    saveDebounceTimer = null;
     try {
-      const payloadString = JSON.stringify(data);
-      if (payloadString.length > MAX_PAYLOAD_BYTES) {
-        throw new Error('Cloud ledger payload exceeds 1MB Firestore document limit.');
+      const syncTime = await pushToCloudLedgerNow(data, force);
+      if (syncTime && onSuccess) {
+        onSuccess(syncTime);
       }
-
-      if (payloadString === lastSentPayloadHash && !force) {
-        return;
-      }
-
-      lastSentPayloadHash = payloadString;
-      const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
-
-      await setDoc(
-        ledgerRef,
-        {
-          ledgerId: LEDGER_DOC_ID,
-          ownerUid: user.uid,
-          ownerEmail: user.email,
-          payload: payloadString,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
     } catch (err) {
-      const structuredErr = buildFirestoreError(err, OperationType.WRITE, path);
-      if (onError) onError(structuredErr);
+      if (onError) {
+        onError(err instanceof Error ? err : new Error(String(err)));
+      }
     }
-  }, force ? 50 : 500);
+  }, force ? 50 : 450);
 }

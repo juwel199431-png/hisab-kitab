@@ -10,6 +10,8 @@ import {
   Shield,
   Lock,
   KeyRound,
+  Cloud,
+  RefreshCw,
 } from 'lucide-react';
 import {
   exportBackupFile,
@@ -21,8 +23,21 @@ import {
 import { EncryptedBackupEnvelope } from '../utils/securityCrypto';
 
 export const BackupRestoreModal: React.FC = () => {
-  const { data, lang, isBackupModalOpen, setIsBackupModalOpen, restoreAllData, resetToDemoData } =
-    useFinance();
+  const {
+    data,
+    lang,
+    isBackupModalOpen,
+    setIsBackupModalOpen,
+    restoreAllData,
+    resetToDemoData,
+    isCloudOwnerVerified,
+    cloudUser,
+    isCloudSyncing,
+    hasPendingLocalSync,
+    lastCloudSyncTime,
+    syncWithCloudNow,
+    signInToCloud,
+  } = useFinance();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [successMsg, setSuccessMsg] = useState('');
@@ -260,6 +275,93 @@ export const BackupRestoreModal: React.FC = () => {
               </div>
             </form>
           )}
+
+          {/* Live Cloud Sync (Mobile <-> PC) Status Card */}
+          <div
+            className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              isCloudOwnerVerified
+                ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/70'
+                : 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800/70'
+            }`}
+          >
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div
+                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                  isCloudOwnerVerified ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
+                }`}
+              >
+                <Cloud className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900 dark:text-white text-xs">
+                  {isCloudOwnerVerified
+                    ? lang === 'bn'
+                      ? 'মোবাইল ও পিসি রিয়েল-টাইম ক্লাউড সিঙ্ক সক্রিয়'
+                      : 'Mobile & PC Live Cloud Sync Active'
+                    : lang === 'bn'
+                    ? 'ক্লাউড সিঙ্ক বন্ধ রয়েছে (লোকাল মোড)'
+                    : 'Cloud Sync Inactive (Local Only)'}
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                  {isCloudOwnerVerified
+                    ? `${cloudUser?.email} • ${data.transactions.length} ${lang === 'bn' ? 'টি লেনদেন' : 'txs'}${
+                        hasPendingLocalSync
+                          ? lang === 'bn'
+                            ? ' • সিঙ্ক বাকি'
+                            : ' • Pending upload'
+                          : lastCloudSyncTime
+                          ? ` • ${lastCloudSyncTime.toLocaleTimeString()}`
+                          : ''
+                      }`
+                    : lang === 'bn'
+                    ? 'সব ডিভাইসে এক হিসাব পেতে Google অ্যাকাউন্ট দিয়ে সাইন-ইন করুন।'
+                    : 'Sign in with Google to sync balances across Mobile & PC.'}
+                </p>
+              </div>
+            </div>
+
+            {isCloudOwnerVerified ? (
+              <button
+                type="button"
+                disabled={isCloudSyncing}
+                onClick={async () => {
+                  await syncWithCloudNow();
+                  setSuccessMsg(
+                    lang === 'bn'
+                      ? 'সার্ভারের সাথে সর্বশেষ হিসাব সফলভাবে সিঙ্ক হয়েছে!'
+                      : 'Synced latest ledger with cloud server!'
+                  );
+                  setTimeout(() => setSuccessMsg(''), 3000);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+                <span>
+                  {isCloudSyncing
+                    ? lang === 'bn'
+                      ? 'সিঙ্ক হচ্ছে...'
+                      : 'Syncing...'
+                    : lang === 'bn'
+                    ? 'এখনই সিঙ্ক করুন'
+                    : 'Sync Now'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    await signInToCloud();
+                  } catch (err: any) {
+                    setErrorMsg(err?.message || 'সাইন-ইন করা যায়নি');
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shrink-0 cursor-pointer transition-colors"
+              >
+                {lang === 'bn' ? 'Google সাইন-ইন' : 'Sign In Google'}
+              </button>
+            )}
+          </div>
 
           {/* Privacy & Secure Storage Notice */}
           <div className="p-3 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 space-y-1">

@@ -26,11 +26,18 @@ import {
   saveData,
   validateAndSanitizeAppData,
   forceAutoSnapshot,
+  getLedgerFingerprint,
+  getPendingCloudSync,
+  setPendingCloudSync,
+  mergeAppData,
 } from '../utils/storage';
 import { formatCurrency, TRANSLATIONS, getNextVoucherNumber } from '../utils/formatters';
 import {
   subscribeToCloudLedger,
   pushToCloudLedger,
+  pushToCloudLedgerNow,
+  pullCloudLedgerFromServer,
+  cancelPendingCloudPush,
   subscribeToAuthChanges,
   signInCloudWithGoogle,
   signOutCloud,
@@ -115,6 +122,10 @@ interface FinanceContextType {
   getKuwaitPersonalTotals: (monthFilter?: string) => { totalExpense: number; count: number };
   getBossSalaryTotals: (monthFilter?: string) => {
     totalDeposited: number;
+    totalRegularExpenses: number;
+    totalLoanGiven: number;
+    totalLoanReturned: number;
+    netLoanOutstanding: number;
     totalExpenses: number;
     remainingBalance: number;
   };
@@ -274,8 +285,11 @@ interface FinanceContextType {
   signInToCloud: () => Promise<void>;
   signOutFromCloud: () => Promise<void>;
   isCloudSynced: boolean;
+  isCloudSyncing: boolean;
+  hasPendingLocalSync: boolean;
   lastCloudSyncTime: Date | null;
   forcePushToCloud: () => void;
+  syncWithCloudNow: () => Promise<void>;
 }
 
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
@@ -357,15 +371,23 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
-  // Currency Converter & Rate
+  // Currency Converter & Rate (synced locally + across devices via AppData)
   const [kwdRate, setKwdRateState] = useState<number>(() => {
+    if (data.kwdRate && Number.isFinite(data.kwdRate) && data.kwdRate > 0) {
+      return data.kwdRate;
+    }
     const saved = localStorage.getItem('hisab_kitab_kwd_rate');
     return saved ? Number(saved) || 405 : 405;
   });
 
   const setKwdRate = (rate: number) => {
-    setKwdRateState(rate);
-    localStorage.setItem('hisab_kitab_kwd_rate', String(rate));
+    const validRate = Number(rate) > 0 ? Number(rate) : 405;
+    setKwdRateState(validRate);
+    localStorage.setItem('hisab_kitab_kwd_rate', String(validRate));
+    setData((prev) => ({
+      ...prev,
+      kwdRate: validRate,
+    }));
   };
 
   const [isConverterOpen, setIsConverterOpen] = useState(false);
@@ -477,8 +499,15 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [isCloudAuthLoading, setIsCloudAuthLoading] = useState<boolean>(true);
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [isCloudSynced, setIsCloudSynced] = useState(false);
+  const [isCloudSyncing, setIsCloudSyncing] = useState(false);
+  const [hasPendingLocalSync, setHasPendingLocalSync] = useState<boolean>(() => getPendingCloudSync());
   const [lastCloudSyncTime, setLastCloudSyncTime] = useState<Date | null>(null);
+
   const latestDataRef = useRef<AppData>(data);
+  const isFirstRenderRef = useRef<boolean>(true);
+  const isApplyingRemoteRef = useRef<boolean>(false);
+  const isInitialCloudReadyRef = useRef<boolean>(false);
+  const lastAutoSyncTriggerMsRef = useRef<number>(0);
 
   useEffect(() => {
     latestDataRef.current = data;
@@ -486,36 +515,159 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const isCloudOwnerVerified = isAuthorizedCloudOwner(cloudUser);
 
+  const markLocalPending = useCallback((pending: boolean) => {
+    setPendingCloudSync(pending);
+    setHasPendingLocalSync(pending);
+  }, []);
+
+  const applyRemoteCloudData = useCallback(
+    (cloudData: AppData, syncTime: Date) => {
+      const currentFp = getLedgerFingerprint(latestDataRef.current);
+      const remoteFp = getLedgerFingerprint(cloudData);
+
+      if (currentFp !== remoteFp) {
+        isApplyingRemoteRef.current = true;
+        setData(cloudData);
+        saveData(cloudData, { preserveLastUpdated: true });
+      }
+
+      if (cloudData.kwdRate && Number.isFinite(cloudData.kwdRate) && cloudData.kwdRate > 0) {
+        setKwdRateState(cloudData.kwdRate);
+        localStorage.setItem('hisab_kitab_kwd_rate', String(cloudData.kwdRate));
+      }
+
+      markLocalPending(false);
+      setCloudSyncError(null);
+      setIsCloudSynced(true);
+      setLastCloudSyncTime(syncTime);
+    },
+    [markLocalPending]
+  );
+
+  const handleIncomingCloudSnapshot = useCallback(
+    async (cloudData: AppData, syncTime: Date) => {
+      isInitialCloudReadyRef.current = true;
+
+      if (getPendingCloudSync()) {
+        const localData = latestDataRef.current;
+        if (getLedgerFingerprint(cloudData) === getLedgerFingerprint(localData)) {
+          applyRemoteCloudData(cloudData, syncTime);
+          return;
+        }
+
+        // Merge unsynced offline edits with cloud changes so neither device loses data
+        const merged = mergeAppData(cloudData, localData);
+        isApplyingRemoteRef.current = true;
+        setData(merged);
+        saveData(merged);
+
+        try {
+          const uploadedAt = await pushToCloudLedgerNow(merged, true);
+          if (getLedgerFingerprint(latestDataRef.current) === getLedgerFingerprint(merged)) {
+            markLocalPending(false);
+          }
+          setCloudSyncError(null);
+          setIsCloudSynced(true);
+          setLastCloudSyncTime(uploadedAt || new Date());
+        } catch (err: any) {
+          setCloudSyncError(err?.message || 'ক্লাউডে মার্জকৃত ডাটা সেভ করা যায়নি।');
+          setIsCloudSynced(false);
+        }
+        return;
+      }
+
+      applyRemoteCloudData(cloudData, syncTime);
+    },
+    [applyRemoteCloudData, markLocalPending]
+  );
+
+  const syncWithCloudNow = useCallback(async () => {
+    if (!isAuthorizedCloudOwner(cloudUser)) {
+      return;
+    }
+
+    setIsCloudSyncing(true);
+    setCloudSyncError(null);
+
+    try {
+      const hasPending = getPendingCloudSync();
+      const serverState = await pullCloudLedgerFromServer();
+      isInitialCloudReadyRef.current = true;
+
+      if (hasPending) {
+        const localData = latestDataRef.current;
+        const targetData =
+          serverState.exists &&
+          serverState.data &&
+          getLedgerFingerprint(serverState.data) !== getLedgerFingerprint(localData)
+            ? mergeAppData(serverState.data, localData)
+            : localData;
+
+        if (targetData !== localData) {
+          isApplyingRemoteRef.current = true;
+          setData(targetData);
+          saveData(targetData);
+        }
+
+        const uploadedAt = await pushToCloudLedgerNow(targetData, true);
+        if (getLedgerFingerprint(latestDataRef.current) === getLedgerFingerprint(targetData)) {
+          markLocalPending(false);
+        }
+        setIsCloudSynced(true);
+        setLastCloudSyncTime(uploadedAt || serverState.syncTime || new Date());
+      } else if (serverState.exists && serverState.data) {
+        applyRemoteCloudData(serverState.data, serverState.syncTime || new Date());
+      } else if (!serverState.exists) {
+        const uploadedAt = await pushToCloudLedgerNow(latestDataRef.current, true);
+        markLocalPending(false);
+        setIsCloudSynced(true);
+        setLastCloudSyncTime(uploadedAt || new Date());
+      }
+    } catch (err: any) {
+      setCloudSyncError(err?.message || 'ক্লাউড সিঙ্ক ব্যর্থ হয়েছে। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
+      setIsCloudSynced(false);
+    } finally {
+      setIsCloudSyncing(false);
+    }
+  }, [cloudUser, applyRemoteCloudData, markLocalPending]);
+
   useEffect(() => {
     const unsubAuth = subscribeToAuthChanges((user) => {
       setCloudUser(user);
       setIsCloudAuthLoading(false);
       if (!user) {
+        isInitialCloudReadyRef.current = false;
         setIsCloudSynced(false);
       }
     });
     return () => unsubAuth();
   }, []);
 
+  // Subscribe to real-time updates + perform authoritative server pull on login & mobile resume
   useEffect(() => {
     if (!isAuthorizedCloudOwner(cloudUser)) {
+      isInitialCloudReadyRef.current = false;
       return;
     }
 
+    isInitialCloudReadyRef.current = false;
+
     const unsubscribe = subscribeToCloudLedger(
-      (cloudData) => {
-        setData(cloudData);
-        saveData(cloudData);
-        setCloudSyncError(null);
-        setIsCloudSynced(true);
-        setLastCloudSyncTime(new Date());
+      (cloudData, syncTime) => {
+        handleIncomingCloudSnapshot(cloudData, syncTime);
       },
-      () => {
-        // Cloud document doesn't exist yet: push current local state to initialize cloud
-        pushToCloudLedger(latestDataRef.current, true, (err) => setCloudSyncError(err.message));
-        setCloudSyncError(null);
-        setIsCloudSynced(true);
-        setLastCloudSyncTime(new Date());
+      async () => {
+        // Cloud document verified missing on server: initialize with local ledger
+        isInitialCloudReadyRef.current = true;
+        try {
+          const uploadedAt = await pushToCloudLedgerNow(latestDataRef.current, true);
+          markLocalPending(false);
+          setCloudSyncError(null);
+          setIsCloudSynced(true);
+          setLastCloudSyncTime(uploadedAt || new Date());
+        } catch (err: any) {
+          setCloudSyncError(err?.message || 'ক্লাউড লেজার শুরু করা যায়নি।');
+        }
       },
       (err) => {
         setCloudSyncError(err.message);
@@ -523,17 +675,84 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     );
 
+    // Trigger immediate authoritative server check so mobile never stays stuck on stale cache
+    syncWithCloudNow();
+
+    const triggerResyncIfNeeded = () => {
+      const now = Date.now();
+      if (now - lastAutoSyncTriggerMsRef.current < 3000) return;
+      lastAutoSyncTriggerMsRef.current = now;
+      syncWithCloudNow();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerResyncIfNeeded();
+      }
+    };
+
+    const handleOnlineOrFocus = () => {
+      triggerResyncIfNeeded();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleOnlineOrFocus);
+    window.addEventListener('online', handleOnlineOrFocus);
+
+    // Periodic live check every 60s while tab/PWA is visible as backup if mobile carrier drops WebChannel
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        triggerResyncIfNeeded();
+      }
+    }, 60000);
+
     return () => {
       unsubscribe();
+      cancelPendingCloudPush();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleOnlineOrFocus);
+      window.removeEventListener('online', handleOnlineOrFocus);
+      window.clearInterval(intervalId);
     };
-  }, [cloudUser]);
+  }, [cloudUser, handleIncomingCloudSnapshot, markLocalPending, syncWithCloudNow]);
 
+  // Persist local mutations & push ONLY genuine local edits (never echo cloud snapshots or initial boot)
   useEffect(() => {
-    saveData(data);
-    if (isCloudOwnerVerified) {
-      pushToCloudLedger(data, false, (err) => setCloudSyncError(err.message));
+    if (isFirstRenderRef.current) {
+      isFirstRenderRef.current = false;
+      saveData(data, { preserveLastUpdated: true });
+      return;
     }
-  }, [data, isCloudOwnerVerified]);
+
+    if (isApplyingRemoteRef.current) {
+      isApplyingRemoteRef.current = false;
+      saveData(data, { preserveLastUpdated: true });
+      return;
+    }
+
+    saveData(data);
+    markLocalPending(true);
+
+    if (isCloudOwnerVerified && isInitialCloudReadyRef.current) {
+      const snapshotFingerprint = getLedgerFingerprint(data);
+      pushToCloudLedger(
+        data,
+        false,
+        (err) => {
+          setCloudSyncError(err.message);
+          setIsCloudSynced(false);
+        },
+        (syncTime) => {
+          if (getLedgerFingerprint(latestDataRef.current) === snapshotFingerprint) {
+            markLocalPending(false);
+          }
+          setCloudSyncError(null);
+          setIsCloudSynced(true);
+          setLastCloudSyncTime(syncTime);
+        }
+      );
+    }
+  }, [data, isCloudOwnerVerified, markLocalPending]);
 
   const signInToCloud = async (): Promise<void> => {
     setCloudSyncError(null);
@@ -545,7 +764,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         err?.code === 'auth/unauthorized-domain'
           ? `এই ডোমেইন (${domain}) এখনো Firebase Auth-এ অনুমোদিত নয়। পেজটি একবার রিলোড দিয়ে চেষ্টা করুন, অথবা Firebase Console > Authentication > Settings > Authorized domains-এ "${domain}" যোগ করুন।`
           : err?.code === 'auth/popup-blocked'
-          ? 'ব্রাউজারে পপ-আপ ব্লক করা হয়েছে। অনুগ্রহ করে পপ-আপ অনুমতি দিন।'
+          ? 'ব্রাউজারে পপ-আপ ব্লক করা হয়েছে। অনুগ্রহ করে পপ-আপ অনুমতি দিন অথবা ব্রাউজারের সাধারণ ট্যাবে খুলুন।'
           : err?.code === 'auth/popup-closed-by-user'
           ? 'সাইন-ইন বাতিল করা হয়েছে।'
           : err?.message || 'গুগল সাইন-ইন সম্পন্ন করা যায়নি।';
@@ -557,6 +776,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const signOutFromCloud = async (): Promise<void> => {
     await signOutCloud();
     setCloudUser(null);
+    isInitialCloudReadyRef.current = false;
     setIsCloudSynced(false);
     setCloudSyncError(null);
   };
@@ -566,10 +786,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCloudSyncError('ক্লাউড সিঙ্ক করতে আপনার অনুমোদিত Google অ্যাকাউন্টে সাইন-ইন করুন।');
       return;
     }
-    setCloudSyncError(null);
-    pushToCloudLedger(data, true, (err) => setCloudSyncError(err.message));
-    setIsCloudSynced(true);
-    setLastCloudSyncTime(new Date());
+    syncWithCloudNow();
   };
 
   const setLang = (newLang: 'bn' | 'en') => {
@@ -637,17 +854,34 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const totalDeposited = deposits.reduce((acc, d) => acc + Number(d.amount || 0), 0);
 
-    const expenses = data.transactions.filter((tx) => {
+    const bossTransactions = data.transactions.filter((tx) => {
       if (tx.section !== 'boss-salary') return false;
       if (monthFilter && !tx.date.startsWith(monthFilter)) return false;
       return true;
     });
 
-    const totalExpenses = expenses.reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-    const remainingBalance = totalDeposited - totalExpenses;
+    const totalRegularExpenses = bossTransactions
+      .filter((tx) => tx.type === 'expense' && tx.bossEntryKind !== 'loan_given')
+      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+    const totalLoanGiven = bossTransactions
+      .filter((tx) => tx.type === 'expense' && tx.bossEntryKind === 'loan_given')
+      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+    const totalLoanReturned = bossTransactions
+      .filter((tx) => tx.type === 'income')
+      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+    const netLoanOutstanding = totalLoanGiven - totalLoanReturned;
+    const totalExpenses = totalRegularExpenses + totalLoanGiven;
+    const remainingBalance = totalDeposited + totalLoanReturned - totalExpenses;
 
     return {
       totalDeposited,
+      totalRegularExpenses,
+      totalLoanGiven,
+      totalLoanReturned,
+      netLoanOutstanding,
       totalExpenses,
       remainingBalance,
     };
@@ -1265,14 +1499,32 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     // Save emergency pre-restore snapshot so nothing is ever lost by mistake
     forceAutoSnapshot(data);
     setData(validated);
-    saveData(validated);
+    if (isCloudOwnerVerified) {
+      pushToCloudLedgerNow(validated, true)
+        .then((syncTime) => {
+          markLocalPending(false);
+          setIsCloudSynced(true);
+          setCloudSyncError(null);
+          if (syncTime) setLastCloudSyncTime(syncTime);
+        })
+        .catch((err: any) => setCloudSyncError(err?.message || 'রিস্টোরকৃত ডাটা ক্লাউডে সিঙ্ক হয়নি।'));
+    }
   };
 
   const resetToDemoData = () => {
     // Save emergency pre-reset snapshot before resetting
     forceAutoSnapshot(data);
     setData(INITIAL_APP_DATA);
-    saveData(INITIAL_APP_DATA);
+    if (isCloudOwnerVerified) {
+      pushToCloudLedgerNow(INITIAL_APP_DATA, true)
+        .then((syncTime) => {
+          markLocalPending(false);
+          setIsCloudSynced(true);
+          setCloudSyncError(null);
+          if (syncTime) setLastCloudSyncTime(syncTime);
+        })
+        .catch((err: any) => setCloudSyncError(err?.message || 'রিসেট ডাটা ক্লাউডে সিঙ্ক হয়নি।'));
+    }
   };
 
   // Bulk Settle Emdad Bhai Expenses
@@ -1685,8 +1937,11 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         signInToCloud,
         signOutFromCloud,
         isCloudSynced,
+        isCloudSyncing,
+        hasPendingLocalSync,
         lastCloudSyncTime,
         forcePushToCloud,
+        syncWithCloudNow,
         isWelcomeIntroOpen,
         setIsWelcomeIntroOpen,
         themePrefs,

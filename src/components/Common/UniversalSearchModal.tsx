@@ -68,10 +68,11 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
       const voucherMatch = tx.voucherNo?.toLowerCase().includes(q);
       const catBnMatch = tx.categoryNameBn?.toLowerCase().includes(q);
       const catEnMatch = tx.categoryNameEn?.toLowerCase().includes(q);
+      const borrowerMatch = tx.borrowerName?.toLowerCase().includes(q);
       const amountMatch = String(tx.amount).includes(q);
       const dateMatch = tx.date.includes(q);
 
-      if (noteMatch || voucherMatch || catBnMatch || catEnMatch || amountMatch || dateMatch) {
+      if (noteMatch || voucherMatch || catBnMatch || catEnMatch || borrowerMatch || amountMatch || dateMatch) {
         let secLabelBn = 'বাংলাদেশের ব্যাংক';
         let secLabelEn = 'BD Bank';
         let icon = Landmark;
@@ -99,7 +100,8 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
           badgeColor = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300';
         }
 
-        const catName = lang === 'bn' ? tx.categoryNameBn || 'সাধারণ লেনদেন' : tx.categoryNameEn || tx.categoryNameBn || 'Transaction';
+        const baseCatName = lang === 'bn' ? tx.categoryNameBn || 'সাধারণ লেনদেন' : tx.categoryNameEn || tx.categoryNameBn || 'Transaction';
+        const catName = tx.borrowerName ? `${baseCatName}: ${tx.borrowerName}` : baseCatName;
 
         list.push({
           id: `tx-${tx.id}`,

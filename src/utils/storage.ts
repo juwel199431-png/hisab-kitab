@@ -17,6 +17,27 @@ import {
 export const STORAGE_KEY = 'hisab_kitab_user_data_v1';
 export const LANG_STORAGE_KEY = 'hisab_kitab_lang_pref';
 const CORRUPT_RESCUE_KEY = 'hisab_kitab_corrupt_rescue_v1';
+const PENDING_CLOUD_SYNC_KEY = 'hisab_kitab_pending_cloud_sync_v1';
+
+export function getPendingCloudSync(): boolean {
+  try {
+    return localStorage.getItem(PENDING_CLOUD_SYNC_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setPendingCloudSync(pending: boolean): void {
+  try {
+    if (pending) {
+      localStorage.setItem(PENDING_CLOUD_SYNC_KEY, 'true');
+    } else {
+      localStorage.removeItem(PENDING_CLOUD_SYNC_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function safeFiniteNumber(val: unknown, fallback = 0): number {
   const num = Number(val);
@@ -37,6 +58,10 @@ export function validateAndSanitizeAppData(raw: unknown): AppData | null {
   return {
     ...INITIAL_APP_DATA,
     ...candidate,
+    kwdRate:
+      candidate.kwdRate !== undefined && Number.isFinite(Number(candidate.kwdRate)) && Number(candidate.kwdRate) > 0
+        ? Number(candidate.kwdRate)
+        : undefined,
     banks: candidate.banks.map((b) => ({
       ...b,
       openingBalance: safeFiniteNumber(b.openingBalance, 0),
@@ -386,11 +411,78 @@ export function forceAutoSnapshot(data: AppData): void {
   }
 }
 
-export function saveData(data: AppData): void {
+export function getLedgerFingerprint(data: AppData): string {
+  const { lastUpdated: _ignored, ...rest } = data;
+  return JSON.stringify(rest);
+}
+
+function mergeById<T extends { id: string }>(cloudItems: T[] = [], localItems: T[] = []): T[] {
+  const map = new Map<string, T>();
+  for (const item of cloudItems) {
+    if (item && typeof item.id === 'string') {
+      map.set(item.id, item);
+    }
+  }
+  for (const item of localItems) {
+    if (item && typeof item.id === 'string') {
+      if (!map.has(item.id)) {
+        map.set(item.id, item);
+      } else {
+        // Keep local item if offline local edit is explicitly being merged
+        map.set(item.id, item);
+      }
+    }
+  }
+  return Array.from(map.values());
+}
+
+/**
+ * Merges unsynced offline local edits on top of the latest cloud ledger
+ * so neither device's newly created transactions/accounts are lost.
+ */
+export function mergeAppData(cloudData: AppData, localData: AppData): AppData {
+  return {
+    version: Math.max(cloudData.version || 1, localData.version || 1),
+    lastUpdated: new Date().toISOString(),
+    kwdRate: localData.kwdRate ?? cloudData.kwdRate,
+    banks: mergeById(cloudData.banks, localData.banks),
+    savingsAccounts: mergeById(cloudData.savingsAccounts, localData.savingsAccounts),
+    loans: mergeById(cloudData.loans, localData.loans),
+    kuwaitLoans: mergeById(cloudData.kuwaitLoans || [], localData.kuwaitLoans || []),
+    kuwaitReceivableBorrowers: mergeById(
+      cloudData.kuwaitReceivableBorrowers || [],
+      localData.kuwaitReceivableBorrowers || []
+    ),
+    kuwaitReceivableTransactions: mergeById(
+      cloudData.kuwaitReceivableTransactions || [],
+      localData.kuwaitReceivableTransactions || []
+    ),
+    kuwaitPayableLenders: mergeById(
+      cloudData.kuwaitPayableLenders || [],
+      localData.kuwaitPayableLenders || []
+    ),
+    kuwaitPayableTransactions: mergeById(
+      cloudData.kuwaitPayableTransactions || [],
+      localData.kuwaitPayableTransactions || []
+    ),
+    categories: mergeById(cloudData.categories, localData.categories),
+    transactions: mergeById(cloudData.transactions, localData.transactions).sort(
+      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+    ),
+    bossDeposits: mergeById(cloudData.bossDeposits, localData.bossDeposits).sort(
+      (a, b) => new Date(b.createdAt || b.depositDate).getTime() - new Date(a.createdAt || a.depositDate).getTime()
+    ),
+  };
+}
+
+export function saveData(data: AppData, options?: { preserveLastUpdated?: boolean }): void {
   try {
     const updated = {
       ...data,
-      lastUpdated: new Date().toISOString(),
+      lastUpdated:
+        options?.preserveLastUpdated && data.lastUpdated
+          ? data.lastUpdated
+          : new Date().toISOString(),
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     saveAutoSnapshot(updated);

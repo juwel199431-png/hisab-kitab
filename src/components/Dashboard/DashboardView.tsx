@@ -28,6 +28,7 @@ export const DashboardView: React.FC = () => {
     getTotalBdBanksBalance,
     getTotalDpsSavings,
     getTotalInsuranceSavings,
+    getBossSalaryTotals,
     setActiveSection,
     setIsQuickAddOpen,
     setIsWelcomeIntroOpen,
@@ -50,12 +51,11 @@ export const DashboardView: React.FC = () => {
   const totalDpsBalance = getTotalDpsSavings();
   const totalInsuranceBalance = getTotalInsuranceSavings();
 
-  // Shaker Bhai Salary Cash in Hand Calculation (All-time net fund in KWD)
-  const totalBossDeposits = data.bossDeposits.reduce((acc, d) => acc + Number(d.amount || 0), 0);
-  const totalBossExpenses = data.transactions
-    .filter((tx) => tx.section === 'boss-salary')
-    .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-  const bossCashInHand = totalBossDeposits - totalBossExpenses;
+  // Shaker Bhai Salary Cash in Hand Calculation (All-time net fund in KWD, including loans given '-' and returned '+')
+  const bossAllTotals = getBossSalaryTotals();
+  const totalBossDeposits = bossAllTotals.totalDeposited;
+  const totalBossExpenses = bossAllTotals.totalExpenses;
+  const bossCashInHand = bossAllTotals.remainingBalance;
 
   // Recent month for boss salary
   const currentMonthStr = (() => {
@@ -63,13 +63,10 @@ export const DashboardView: React.FC = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   })();
 
-  const currentMonthBossDeposits = data.bossDeposits
-    .filter((d) => d.month === currentMonthStr)
-    .reduce((acc, d) => acc + Number(d.amount || 0), 0);
-  const currentMonthBossExpenses = data.transactions
-    .filter((tx) => tx.section === 'boss-salary' && tx.date.startsWith(currentMonthStr))
-    .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
-  const currentMonthCashNet = currentMonthBossDeposits - currentMonthBossExpenses;
+  const currentMonthBossTotals = getBossSalaryTotals(currentMonthStr);
+  const currentMonthBossDeposits = currentMonthBossTotals.totalDeposited + currentMonthBossTotals.totalLoanReturned;
+  const currentMonthBossExpenses = currentMonthBossTotals.totalExpenses;
+  const currentMonthCashNet = currentMonthBossTotals.remainingBalance;
 
   // Custom bank card themes
   const bankCardThemes = [
@@ -474,7 +471,7 @@ export const DashboardView: React.FC = () => {
 
             {/* Right Sub-metrics Grid */}
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {/* Total Deposits Received */}
+              {/* Total Deposits Received (+ Loan Returns if any) */}
               <div className="bg-black/20 backdrop-blur-md border border-white/20 rounded-xl p-4">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-amber-200 block mb-1">
                   {lang === 'bn' ? 'মোট প্রাপ্ত বেতন ফান্ড' : 'Total Fund Received'}
@@ -483,20 +480,30 @@ export const DashboardView: React.FC = () => {
                   {isPrivacyMode ? '•••••• KD' : `+${totalBossDeposits.toFixed(3)} KD`}
                 </span>
                 <span className="text-[10px] text-amber-200/80 mt-1 block">
-                  {data.bossDeposits.length} {lang === 'bn' ? 'টি কিস্তি/জমা' : 'deposits'}
+                  {bossAllTotals.totalLoanReturned > 0
+                    ? lang === 'bn'
+                      ? `+লোন ফেরত: ${isPrivacyMode ? '•••' : bossAllTotals.totalLoanReturned.toFixed(3)} KD`
+                      : `+Loan Return: ${isPrivacyMode ? '•••' : bossAllTotals.totalLoanReturned.toFixed(3)} KD`
+                    : `${data.bossDeposits.length} ${lang === 'bn' ? 'টি কিস্তি/জমা' : 'deposits'}`}
                 </span>
               </div>
 
-              {/* Total Disbursed Expenses */}
+              {/* Total Disbursed Expenses (+ Active Fund Loans Out) */}
               <div className="bg-black/20 backdrop-blur-md border border-white/20 rounded-xl p-4">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-rose-200 block mb-1">
-                  {lang === 'bn' ? 'মোট সম্পন্ন খরচ' : 'Total Spent'}
+                  {lang === 'bn' ? 'মোট সম্পন্ন খরচ ও লোন' : 'Total Spent & Loans'}
                 </span>
                 <span className="font-mono text-xl font-bold text-rose-100 block">
                   {isPrivacyMode ? '•••••• KD' : `-${totalBossExpenses.toFixed(3)} KD`}
                 </span>
                 <span className="text-[10px] text-rose-200/80 mt-1 block">
-                  {lang === 'bn' ? 'দৈনিক খরচের ভাউচারসমূহ' : 'Daily expense vouchers'}
+                  {bossAllTotals.netLoanOutstanding > 0
+                    ? lang === 'bn'
+                      ? `লোনে বকেয়া: ${isPrivacyMode ? '•••' : bossAllTotals.netLoanOutstanding.toFixed(3)} KD`
+                      : `Active Loans: ${isPrivacyMode ? '•••' : bossAllTotals.netLoanOutstanding.toFixed(3)} KD`
+                    : lang === 'bn'
+                    ? 'দৈনিক খরচের ভাউচারসমূহ'
+                    : 'Daily expense vouchers'}
                 </span>
               </div>
 
@@ -645,6 +652,7 @@ export const DashboardView: React.FC = () => {
                         <td className="py-3 px-4">
                           <div className="font-semibold text-slate-900 dark:text-white">
                             {lang === 'bn' ? tx.categoryNameBn || tx.note || 'সাধারণ' : tx.categoryNameEn || tx.note || 'General'}
+                            {tx.borrowerName ? ` (${tx.borrowerName})` : ''}
                           </div>
                           {tx.note && (
                             <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-xs">

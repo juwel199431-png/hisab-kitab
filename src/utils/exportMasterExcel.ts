@@ -32,13 +32,19 @@ export function exportMasterFinancialReport(data: AppData, lang: 'bn' | 'en' = '
         : lang === 'bn' ? 'কুয়েত অতিরিক্ত আয়' : 'Kuwait Extra Income';
 
     const typeName =
-      tx.type === 'income'
+      tx.section === 'boss-salary' && tx.bossEntryKind === 'loan_given'
+        ? lang === 'bn' ? 'ফান্ড লোন প্রদান (-)' : 'Fund Loan Given (-)'
+        : tx.section === 'boss-salary' && tx.bossEntryKind === 'loan_return'
+        ? lang === 'bn' ? 'ফান্ড লোন ফেরত (+)' : 'Fund Loan Return (+)'
+        : tx.type === 'income'
         ? lang === 'bn' ? 'আয় / জমা' : 'Income'
         : tx.type === 'expense'
         ? lang === 'bn' ? 'ব্যয় / খরচ' : 'Expense'
         : lang === 'bn' ? 'ট্রান্সফার' : 'Transfer';
 
-    const bank = tx.bankId ? data.banks.find((b) => b.id === tx.bankId)?.name || '' : '';
+    const bankOrPerson =
+      tx.borrowerName ||
+      (tx.bankId ? data.banks.find((b) => b.id === tx.bankId)?.name || '' : '');
     const category = lang === 'bn' ? tx.categoryNameBn || '' : tx.categoryNameEn || tx.categoryNameBn || '';
 
     rows.push([
@@ -48,7 +54,7 @@ export function exportMasterFinancialReport(data: AppData, lang: 'bn' | 'en' = '
       tx.amount,
       tx.currency,
       category,
-      bank,
+      bankOrPerson,
       tx.voucherNo || '',
       tx.paymentStatus ? (tx.paymentStatus === 'paid' ? 'Paid' : 'Unpaid') : '',
       tx.note || '',

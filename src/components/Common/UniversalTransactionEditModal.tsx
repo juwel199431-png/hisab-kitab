@@ -69,6 +69,9 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
   // Boss deposit specific
   const [month, setMonth] = useState('');
 
+  // Boss salary loan specific
+  const [bossEntryKind, setBossEntryKind] = useState<'expense' | 'loan_given' | 'loan_return'>('expense');
+
   // Kuwait loan specific
   const [borrowerName, setBorrowerName] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -105,6 +108,10 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
       setVoucherNo(txItem.voucherNo || '');
       setNote(txItem.note || '');
       setPaymentStatus(txItem.paymentStatus || 'unpaid');
+      setBorrowerName(txItem.borrowerName || '');
+      setBossEntryKind(
+        txItem.bossEntryKind || (txItem.type === 'income' ? 'loan_return' : 'expense')
+      );
     } else if (target.sourceType === 'boss-deposit' && depItem) {
       setDate(depItem.depositDate || '');
       setAmount(depItem.amount ? String(depItem.amount) : '');
@@ -180,6 +187,11 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         }
       }
 
+      if (txItem.section === 'boss-salary' && bossEntryKind !== 'expense' && !borrowerName.trim()) {
+        setError(lang === 'bn' ? 'লোন গ্রহীতার নাম লিখুন' : 'Enter borrower name');
+        return;
+      }
+
       let catBn = customCategory.trim();
       let catEn = customCategory.trim();
       const matchedCat = data.categories.find((c) => c.id === categoryId);
@@ -188,11 +200,28 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         catEn = matchedCat.nameEn;
       }
 
+      const resolvedType =
+        txItem.section === 'boss-salary'
+          ? bossEntryKind === 'loan_return'
+            ? 'income'
+            : 'expense'
+          : type;
+
+      if (txItem.section === 'boss-salary') {
+        if (bossEntryKind === 'loan_given') {
+          catBn = 'ফান্ড থেকে লোন প্রদান';
+          catEn = 'Fund Loan Given';
+        } else if (bossEntryKind === 'loan_return') {
+          catBn = 'লোন ফেরত / আদায়';
+          catEn = 'Loan Returned / Collected';
+        }
+      }
+
       updateTransaction(target.id, {
         date,
         amount: parsedAmount,
-        type,
-        categoryId: categoryId || undefined,
+        type: resolvedType,
+        categoryId: txItem.section === 'boss-salary' && bossEntryKind !== 'expense' ? undefined : (categoryId || undefined),
         categoryNameBn: catBn || txItem.categoryNameBn,
         categoryNameEn: catEn || txItem.categoryNameEn,
         bankId: txItem.section === 'bd-bank' && txItem.type !== 'transfer' ? (bankId || undefined) : txItem.bankId,
@@ -213,6 +242,11 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         voucherNo: voucherNo.trim() || undefined,
         note: note.trim() || undefined,
         paymentStatus: txItem.section === 'emdad-expense' ? paymentStatus : txItem.paymentStatus,
+        bossEntryKind: txItem.section === 'boss-salary' ? bossEntryKind : txItem.bossEntryKind,
+        borrowerName:
+          txItem.section === 'boss-salary' && bossEntryKind !== 'expense'
+            ? borrowerName.trim()
+            : undefined,
       });
 
       onClose();
@@ -398,6 +432,71 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                 </div>
               </div>
 
+              {/* Type Selection if Boss Salary */}
+              {txItem.section === 'boss-salary' && (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                      {lang === 'bn' ? 'শাকের ভাই ফান্ডের ধরন' : 'Fund Entry Kind'}
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setBossEntryKind('expense')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          bossEntryKind === 'expense'
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {lang === 'bn' ? 'দৈনিক খরচ (-)' : 'Expense (-)'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBossEntryKind('loan_given')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          bossEntryKind === 'loan_given'
+                            ? 'bg-amber-600 text-white border-amber-600'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {lang === 'bn' ? 'লোন প্রদান (-)' : 'Loan Given (-)'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBossEntryKind('loan_return')}
+                        className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          bossEntryKind === 'loan_return'
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                        }`}
+                      >
+                        {lang === 'bn' ? 'লোন ফেরত (+)' : 'Loan Return (+)'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {bossEntryKind !== 'expense' && (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                        {lang === 'bn' ? 'ব্যক্তির / গ্রহীতার নাম *' : 'Borrower Name *'}
+                      </label>
+                      <div className="relative">
+                        <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                        <input
+                          type="text"
+                          required
+                          value={borrowerName}
+                          onChange={(e) => setBorrowerName(e.target.value)}
+                          placeholder={lang === 'bn' ? 'যেমন: করিম ভাই' : 'e.g. Karim Bhai'}
+                          className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Type Selection if BD Bank */}
               {txItem.section === 'bd-bank' && txItem.type !== 'transfer' && (
                 <div>
@@ -562,7 +661,8 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                 </div>
               )}
 
-              {/* Category */}
+              {/* Category (hide for boss-salary loans) */}
+              {!(txItem.section === 'boss-salary' && bossEntryKind !== 'expense') && (
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
                   {lang === 'bn' ? 'ক্যাটাগরি' : 'Category'}
@@ -605,6 +705,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                   />
                 )}
               </div>
+              )}
 
               {/* Voucher / Receipt No */}
               <div>

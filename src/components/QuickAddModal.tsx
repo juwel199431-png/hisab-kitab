@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import {
   X,
@@ -57,6 +57,7 @@ export const QuickAddModal: React.FC = () => {
   const [paymentStatus, setPaymentStatus] = useState<'unpaid' | 'paid'>('unpaid');
   const [borrowerName, setBorrowerName] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [bossEntryKind, setBossEntryKind] = useState<'expense' | 'loan_given' | 'loan_return'>('expense');
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -87,6 +88,8 @@ export const QuickAddModal: React.FC = () => {
       setNote('');
       setVoucherNo(getNextVoucherNo());
       setPaymentStatus('unpaid');
+      setBossEntryKind('expense');
+      setBorrowerName('');
       setErrorMsg('');
       if (data.banks.length > 0) {
         setBankId(data.banks[0].id);
@@ -100,6 +103,27 @@ export const QuickAddModal: React.FC = () => {
       }
     }
   }, [isQuickAddOpen, quickAddDefaultSection, activeSection, data.banks, data.savingsAccounts]);
+
+  // Existing Shaker Bhai fund borrowers for quick-pick
+  const bossFundBorrowers = useMemo(() => {
+    const map = new Map<string, { name: string; given: number; returned: number; remaining: number }>();
+    data.transactions
+      .filter((tx) => tx.section === 'boss-salary' && tx.borrowerName)
+      .forEach((tx) => {
+        const name = (tx.borrowerName || '').trim();
+        if (!name) return;
+        const key = name.toLowerCase();
+        const cur = map.get(key) || { name, given: 0, returned: 0, remaining: 0 };
+        if (tx.type === 'income' || tx.bossEntryKind === 'loan_return') {
+          cur.returned += Number(tx.amount || 0);
+        } else if (tx.bossEntryKind === 'loan_given') {
+          cur.given += Number(tx.amount || 0);
+        }
+        cur.remaining = cur.given - cur.returned;
+        map.set(key, cur);
+      });
+    return Array.from(map.values()).sort((a, b) => b.remaining - a.remaining);
+  }, [data.transactions]);
 
   // Set default category on mode change
   useEffect(() => {
@@ -249,16 +273,41 @@ export const QuickAddModal: React.FC = () => {
       return;
     }
 
-    // 5. Standard BD Bank or Kuwait Daily or Shaker Bhai Expense
-    const selectedCategory = data.categories.find((c) => c.id === categoryId);
+    // 5. Standard BD Bank or Kuwait Daily or Shaker Bhai Expense / Loan
     const section: AccountSection =
       mode === 'kuwait-personal' ? 'kuwait-personal' : mode === 'boss-expense' ? 'boss-salary' : 'bd-bank';
-    const type: TransactionType = mode === 'bd-income' ? 'income' : 'expense';
     const currency = section === 'bd-bank' ? 'BDT' : 'KWD';
+
+    if (mode === 'boss-expense' && bossEntryKind !== 'expense') {
+      if (!borrowerName.trim()) {
+        setErrorMsg(lang === 'bn' ? 'অনুগ্রহ করে ব্যক্তির নাম লিখুন' : 'Please enter person name');
+        return;
+      }
+      const isReturn = bossEntryKind === 'loan_return';
+      addTransaction({
+        section: 'boss-salary',
+        type: isReturn ? 'income' : 'expense',
+        bossEntryKind,
+        borrowerName: borrowerName.trim(),
+        date,
+        amount: parsedAmount,
+        currency: 'KWD',
+        categoryNameBn: isReturn ? 'লোন ফেরত / আদায়' : 'ফান্ড থেকে লোন প্রদান',
+        categoryNameEn: isReturn ? 'Loan Returned / Collected' : 'Fund Loan Given',
+        voucherNo: voucherNo.trim() || undefined,
+        note: note.trim() || undefined,
+      });
+      setIsQuickAddOpen(false);
+      return;
+    }
+
+    const selectedCategory = data.categories.find((c) => c.id === categoryId);
+    const type: TransactionType = mode === 'bd-income' ? 'income' : 'expense';
 
     addTransaction({
       section,
       type,
+      bossEntryKind: mode === 'boss-expense' ? 'expense' : undefined,
       date,
       amount: parsedAmount,
       currency,
@@ -726,11 +775,101 @@ export const QuickAddModal: React.FC = () => {
             </div>
           )}
 
+          {/* Shaker Bhai Specific: Expense (-) vs Loan Given (-) vs Loan Return (+) */}
+          {mode === 'boss-expense' && (
+            <div className="space-y-3 p-3 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/70 rounded-lg">
+              <div>
+                <label className="block text-xs font-semibold text-indigo-950 dark:text-indigo-200 mb-1.5">
+                  {lang === 'bn' ? 'শাকের ভাই ফান্ড লেনদেনের ধরন' : 'Shaker Fund Action'}
+                </label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setBossEntryKind('expense')}
+                    className={`py-1.5 px-2 text-[11px] font-bold rounded-md border transition-colors cursor-pointer ${
+                      bossEntryKind === 'expense'
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {lang === 'bn' ? 'দৈনিক খরচ (-)' : 'Expense (-)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBossEntryKind('loan_given')}
+                    className={`py-1.5 px-2 text-[11px] font-bold rounded-md border transition-colors cursor-pointer ${
+                      bossEntryKind === 'loan_given'
+                        ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {lang === 'bn' ? 'লোন প্রদান (-)' : 'Loan Given (-)'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBossEntryKind('loan_return')}
+                    className={`py-1.5 px-2 text-[11px] font-bold rounded-md border transition-colors cursor-pointer ${
+                      bossEntryKind === 'loan_return'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700'
+                    }`}
+                  >
+                    {lang === 'bn' ? 'লোন ফেরত (+)' : 'Loan Return (+)'}
+                  </button>
+                </div>
+              </div>
+
+              {bossEntryKind !== 'expense' && (
+                <div className="space-y-2">
+                  <div>
+                    <label className="block text-xs font-bold text-indigo-950 dark:text-indigo-200 mb-1">
+                      {lang === 'bn' ? 'ব্যক্তির / গ্রহীতার নাম *' : 'Person / Borrower Name *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={borrowerName}
+                      onChange={(e) => setBorrowerName(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: রফিক ভাই / সেলিম' : 'e.g. Rafiq Bhai'}
+                      className={inputCls}
+                    />
+                  </div>
+                  {bossFundBorrowers.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {bossFundBorrowers.map((b) => (
+                        <button
+                          key={b.name}
+                          type="button"
+                          onClick={() => {
+                            setBorrowerName(b.name);
+                            if (bossEntryKind === 'loan_return' && b.remaining > 0 && !amount) {
+                              setAmount(b.remaining.toFixed(3));
+                            }
+                          }}
+                          className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-white dark:bg-slate-800 border border-indigo-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-indigo-400 cursor-pointer"
+                        >
+                          {b.name}{' '}
+                          {b.remaining > 0 && (
+                            <span className="font-mono text-amber-600 dark:text-amber-400">
+                              ({b.remaining.toFixed(3)})
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Category Dropdown (Only for BD Bank, Kuwait Personal, Shaker Bhai Expense) */}
           {mode !== 'bd-transfer' &&
             mode !== 'boss-deposit' &&
             mode !== 'emdad-expense' &&
-            mode !== 'kuwait-extra-income' && (
+            mode !== 'kuwait-extra-income' &&
+            mode !== 'kuwait-loan' &&
+            !(mode === 'boss-expense' && bossEntryKind !== 'expense') && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   {lang === 'bn' ? 'খাত / ক্যাটাগরি' : 'Category'} <span className="text-rose-500">*</span>

@@ -473,8 +473,16 @@ export const ReportsView: React.FC = () => {
         secNameBn = 'বাংলাদেশের ব্যাংক';
         secNameEn = 'BD Banking';
       } else if (tx.section === 'boss-salary') {
-        secNameBn = 'শাকের ভাই খরচ';
-        secNameEn = 'Shaker Bhai Expenses';
+        if (tx.bossEntryKind === 'loan_return') {
+          secNameBn = 'শাকের ভাই ফান্ড (লোন ফেরত)';
+          secNameEn = 'Shaker Bhai Fund (Loan Return)';
+        } else if (tx.bossEntryKind === 'loan_given') {
+          secNameBn = 'শাকের ভাই ফান্ড (লোন প্রদান)';
+          secNameEn = 'Shaker Bhai Fund (Loan Given)';
+        } else {
+          secNameBn = 'শাকের ভাই খরচ';
+          secNameEn = 'Shaker Bhai Expenses';
+        }
       } else if (tx.section === 'emdad-expense') {
         secNameBn = 'ইমদাদ ভাই এর হিসাব';
         secNameEn = 'Emdad Bhai Expenses';
@@ -489,7 +497,13 @@ export const ReportsView: React.FC = () => {
       let catBn = tx.categoryNameBn || '';
       let catEn = tx.categoryNameEn || tx.categoryNameBn || '';
       if (!catBn) {
-        if (tx.section === 'emdad-expense') catBn = 'ইমদাদ ভাই খরচ';
+        if (tx.section === 'boss-salary' && tx.bossEntryKind === 'loan_return') {
+          catBn = 'লোন ফেরত / আদায়';
+          catEn = 'Loan Returned / Collected';
+        } else if (tx.section === 'boss-salary' && tx.bossEntryKind === 'loan_given') {
+          catBn = 'ফান্ড থেকে লোন প্রদান';
+          catEn = 'Fund Loan Given';
+        } else if (tx.section === 'emdad-expense') catBn = 'ইমদাদ ভাই খরচ';
         else if (tx.section === 'kuwait-extra-income') catBn = 'অতিরিক্ত আয়';
         else if (tx.type === 'transfer') catBn = 'তহবিল ট্রান্সফার';
         else catBn = 'সাধারণ লেনদেন';
@@ -512,6 +526,7 @@ export const ReportsView: React.FC = () => {
         note: tx.note,
         status: tx.paymentStatus,
         bankName: bank?.name,
+        borrowerName: tx.borrowerName,
         voucherNo: tx.voucherNo,
       });
     });
@@ -948,11 +963,17 @@ export const ReportsView: React.FC = () => {
         .filter((d) => (startDate ? d.depositDate < startDate : false))
         .reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
-      const priorExpenses = data.transactions
-        .filter((t) => t.section === 'boss-salary' && (startDate ? t.date < startDate : false))
+      const priorTx = data.transactions.filter(
+        (t) => t.section === 'boss-salary' && (startDate ? t.date < startDate : false)
+      );
+      const priorLoanReturns = priorTx
+        .filter((t) => t.type === 'income')
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const priorOutflows = priorTx
+        .filter((t) => t.type !== 'income')
         .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
-      openingBal = priorDeposits - priorExpenses;
+      openingBal = priorDeposits + priorLoanReturns - priorOutflows;
     } else if (accountFilter === 'bd-bank') {
       let baseOpening = 0;
       if (selectedBankId !== 'all') {
@@ -1041,7 +1062,7 @@ export const ReportsView: React.FC = () => {
         });
       });
 
-      // Outflow: Expenses
+      // Outflows (Expenses & Loans Given) and Inflows (Loan Returns)
       data.transactions.forEach((tx) => {
         if (tx.section !== 'boss-salary') return;
         if (startDate && tx.date < startDate) return;
@@ -1058,10 +1079,14 @@ export const ReportsView: React.FC = () => {
         if (statusFilter !== 'all' && tx.paymentStatus !== statusFilter) return;
 
         const amt = Number(tx.amount || 0);
-        const vch = tx.voucherNo ? `Pmt : ${tx.voucherNo}` : `Pmt : ${tx.id.slice(-4)}`;
-        const acc =
+        const isInflow = tx.type === 'income';
+        const vch = tx.voucherNo
+          ? `${isInflow ? 'Rct' : 'Pmt'} : ${tx.voucherNo}`
+          : `${isInflow ? 'Rct' : 'Pmt'} : ${tx.id.slice(-4)}`;
+        const baseAcc =
           (lang === 'bn' ? tx.categoryNameBn : (tx.categoryNameEn || tx.categoryNameBn)) ||
-          'Expense';
+          (isInflow ? (lang === 'bn' ? 'লোন ফেরত' : 'Loan Returned') : (lang === 'bn' ? 'খরচ' : 'Expense'));
+        const acc = tx.borrowerName ? `${baseAcc} (${tx.borrowerName})` : baseAcc;
         const origRow = unifiedData.find((u) => u.id === tx.id);
 
         rawItems.push({
@@ -1070,8 +1095,8 @@ export const ReportsView: React.FC = () => {
           date: tx.date,
           voucher: vch,
           account: acc,
-          debit: 0,
-          credit: amt,
+          debit: isInflow ? amt : 0,
+          credit: isInflow ? 0 : amt,
           remarks: tx.note || '',
           originalRow: origRow,
         });
@@ -3069,16 +3094,26 @@ export const ReportsView: React.FC = () => {
                   {lang === 'bn' ? 'মোট প্রাপ্ত বেতন' : 'Received Fund'}
                 </span>
                 <span className="font-mono text-base font-black text-white">
-                  +{bossTotals.totalDeposited.toFixed(3)} KD
+                  +{(bossTotals.totalDeposited + bossTotals.totalLoanReturned).toFixed(3)} KD
                 </span>
+                {bossTotals.totalLoanReturned > 0 && (
+                  <span className="text-[10px] text-emerald-200 block font-mono">
+                    {lang === 'bn' ? 'লোন ফেরত' : 'Loan Rtn'}: +{bossTotals.totalLoanReturned.toFixed(3)}
+                  </span>
+                )}
               </div>
               <div className="bg-black/25 backdrop-blur-md border border-white/20 rounded-xl px-4 py-2.5 min-w-[130px]">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-rose-200 block">
-                  {lang === 'bn' ? 'মোট সাইট খরচ' : 'Spent Expenses'}
+                  {lang === 'bn' ? 'মোট খরচ ও লোন' : 'Spent & Loans'}
                 </span>
                 <span className="font-mono text-base font-black text-rose-200">
                   -{bossTotals.totalExpenses.toFixed(3)} KD
                 </span>
+                {bossTotals.netLoanOutstanding > 0 && (
+                  <span className="text-[10px] text-amber-200 block font-mono">
+                    {lang === 'bn' ? 'লোন বাকি' : 'Loan Out'}: {bossTotals.netLoanOutstanding.toFixed(3)}
+                  </span>
+                )}
               </div>
               <div className="bg-white/25 backdrop-blur-md border border-white/30 rounded-xl px-4 py-2.5 min-w-[140px]">
                 <span className="text-[10px] uppercase font-bold tracking-wider text-yellow-100 block">
