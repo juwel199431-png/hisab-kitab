@@ -70,8 +70,13 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
 
   const [editingTxId, setEditingTxId] = useState<string | null>(null);
 
-  // Month filter for Daily Expenses (defaults to 'all' so all transactions are always visible)
-  const [selectedMonth, setSelectedMonth] = useState<string>('all');
+  const currentMonthKey = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
+
+  // Month filter for Daily Expenses (defaults to current month / চলতি মাস)
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
 
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -101,13 +106,14 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [data.transactions]);
 
-  // Available unique months from all Kuwait personal transactions
+  // Available unique months from all Kuwait personal transactions (always includes current month)
   const availableMonths = useMemo(() => {
-    return Array.from(new Set(kwtTransactions.map((t) => t.date.slice(0, 7))))
-      .filter(Boolean)
-      .sort()
-      .reverse();
-  }, [kwtTransactions]);
+    const months = new Set<string>([currentMonthKey]);
+    kwtTransactions.forEach((t) => {
+      if (t.date) months.add(t.date.slice(0, 7));
+    });
+    return Array.from(months).sort().reverse();
+  }, [kwtTransactions, currentMonthKey]);
 
   // Month filtered transactions for Daily Expense
   const monthTransactions = useMemo(() => {
@@ -131,6 +137,17 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
   const totalMonthlyExpense = useMemo(() => {
     return monthTransactions.reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
   }, [monthTransactions]);
+
+  const activeExpenseDays = useMemo(() => {
+    return new Set(
+      monthTransactions.map((tx) => tx.date?.slice(0, 10)).filter(Boolean)
+    ).size;
+  }, [monthTransactions]);
+
+  const dailyAverageExpense = useMemo(() => {
+    if (activeExpenseDays <= 0) return 0;
+    return totalMonthlyExpense / activeExpenseDays;
+  }, [totalMonthlyExpense, activeExpenseDays]);
 
   const totalAllTimeExpense = useMemo(() => {
     return kwtTransactions.reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
@@ -463,14 +480,18 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
                   <select
                     value={selectedMonth}
                     onChange={(e) => setSelectedMonth(e.target.value)}
+                    aria-label={lang === 'bn' ? 'মাস নির্বাচন করুন' : 'Select Month'}
                     className="bg-transparent font-semibold text-slate-800 dark:text-slate-200 focus:outline-hidden text-xs cursor-pointer"
                   >
-                    <option value="all">{lang === 'bn' ? 'সকল মাসের খরচ (সর্বমোট)' : 'All Months'}</option>
                     {availableMonths.map((m) => (
-                      <option key={m} value={m}>
+                      <option key={m} value={m} className="dark:bg-slate-900">
                         {formatMonth(m, lang)}
+                        {m === currentMonthKey ? (lang === 'bn' ? ' (চলতি মাস)' : ' (Current)') : ''}
                       </option>
                     ))}
+                    <option value="all" className="dark:bg-slate-900">
+                      {lang === 'bn' ? 'সকল মাসের খরচ (সর্বমোট)' : 'All Months'}
+                    </option>
                   </select>
                 </div>
 
@@ -509,18 +530,31 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
                 </p>
               </div>
 
-              {/* Metric 2: Daily Average */}
+              {/* Metric 2: Daily Average (based on active spending days) */}
               <div className="p-5">
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
-                  {lang === 'bn' ? 'দৈনিক গড় খরচ (৩০ দিনের হিসাব)' : 'Daily Average Spent'}
-                </span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                    {lang === 'bn' ? 'দৈনিক গড় খরচ' : 'Daily Average Spent'}
+                  </span>
+                  {activeExpenseDays > 0 && (
+                    <span className="text-[11px] font-mono tabular-nums font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                      {activeExpenseDays} {lang === 'bn' ? 'দিনের হিসাব' : activeExpenseDays === 1 ? 'day' : 'days'}
+                    </span>
+                  )}
+                </div>
                 <p className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white font-mono tabular-nums mt-2 tracking-tight">
                   {isPrivacyMode
                     ? '•••••• KWD'
-                    : formatCurrency(monthTransactions.length > 0 ? totalMonthlyExpense / 30 : 0, 'KWD', lang)}
+                    : formatCurrency(dailyAverageExpense, 'KWD', lang)}
                 </p>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {lang === 'bn' ? 'প্রতিদিনের গড় ব্যয়ের হার' : '30-day rolling daily baseline'}
+                  {activeExpenseDays > 0
+                    ? lang === 'bn'
+                      ? `খরচ হওয়া ${activeExpenseDays} দিনের প্রতিদিনের গড় হার`
+                      : `Average across ${activeExpenseDays} active spending ${activeExpenseDays === 1 ? 'day' : 'days'}`
+                    : lang === 'bn'
+                      ? 'এই সময়ে কোনো খরচের দিন পাওয়া যায়নি'
+                      : 'No spending days recorded yet'}
                 </p>
               </div>
 

@@ -46,13 +46,18 @@ export const BossSalaryView: React.FC = () => {
     addCategory,
   } = useFinance();
 
-  // Selected Month default (defaults to 'all' so entries are never hidden)
-  const [selectedMonth, setSelectedMonth] = useState<string>('all');
+  const currentMonthKey = useMemo(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }, []);
+
+  // Selected Month defaults to the current month (চলতি মাস)
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
   const [ledgerTab, setLedgerTab] = useState<LedgerFilterTab>('all');
 
-  // Available unique months from all Boss Salary deposits and transactions
+  // Available unique months from all Boss Salary deposits and transactions (always includes current month)
   const availableBossMonths = useMemo(() => {
-    const months = new Set<string>();
+    const months = new Set<string>([currentMonthKey]);
     data.bossDeposits.forEach((d) => {
       if (d.month) months.add(d.month);
     });
@@ -62,7 +67,7 @@ export const BossSalaryView: React.FC = () => {
         if (t.date) months.add(t.date.slice(0, 7));
       });
     return Array.from(months).sort().reverse();
-  }, [data.bossDeposits, data.transactions]);
+  }, [data.bossDeposits, data.transactions, currentMonthKey]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddDepositModal, setShowAddDepositModal] = useState(false);
@@ -558,93 +563,101 @@ export const BossSalaryView: React.FC = () => {
 
       {/* Top Banner & Control Zone */}
       <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
-                <Briefcase className="w-4 h-4" />
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+        {/* Top Header Row: Title + Month Selector */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <Briefcase className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
                 {lang === 'bn' ? 'শাকের ভাই এর বেতন হিসাব' : 'Shaker Bhai Salary & Expense Ledger'}
               </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                {lang === 'bn'
+                  ? 'মাসিক বেতন জমা, দৈনিক খরচ এবং অবশিষ্ট নগদ ব্যালেন্সের হিসাব ও স্টেটমেন্ট'
+                  : 'Monthly salary received, daily expenses, and remaining cash balance'}
+              </p>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn'
-                ? 'শাকের ভাই এর বেতন জমা, দৈনিক খরচ, ফান্ড থেকে লোন প্রদান (-) ও লোন ফেরত (+) সহ অবশিষ্ট নগদ হিসাব'
-                : 'Tracks salary received, expenses, fund loans given (-), loan returns (+), and exact cash balance'}
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Smart Month Filter Picker */}
-            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+          {/* Smart Month Filter Picker */}
+          <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+            <div className="relative flex items-center gap-2 bg-slate-50 dark:bg-slate-800/90 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 h-9 rounded-lg border border-slate-200 dark:border-slate-700 transition-colors">
+              <Calendar className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 pointer-events-none" />
               <select
                 value={selectedMonth}
                 onChange={(e) => setSelectedMonth(e.target.value)}
-                className="bg-transparent font-medium text-slate-700 dark:text-slate-200 focus:outline-hidden text-xs cursor-pointer"
+                aria-label={lang === 'bn' ? 'মাস নির্বাচন করুন' : 'Select Month'}
+                className="bg-transparent font-semibold text-slate-800 dark:text-slate-100 focus:outline-hidden text-xs cursor-pointer pr-1"
               >
-                <option value="all" className="dark:bg-slate-900">
-                  {lang === 'bn' ? 'সকল মাসের হিসাব (সর্বমোট)' : 'All Months'}
-                </option>
                 {availableBossMonths.map((m) => (
                   <option key={m} value={m} className="dark:bg-slate-900">
                     {formatMonth(m, lang)}
+                    {m === currentMonthKey ? (lang === 'bn' ? ' (চলতি মাস)' : ' (Current)') : ''}
                   </option>
                 ))}
+                <option value="all" className="dark:bg-slate-900">
+                  {lang === 'bn' ? 'সকল মাসের হিসাব (সর্বমোট)' : 'All Months (Total)'}
+                </option>
               </select>
             </div>
+          </div>
+        </div>
 
+        {/* Organized Action & Report Toolbar */}
+        <div className="pt-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Left Group: Statement, WhatsApp & Print/PDF */}
+          <div className="flex flex-wrap items-center gap-2">
             <button
+              type="button"
               onClick={() => setIsStatementSlipOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 rounded-lg transition-colors cursor-pointer shadow-2xs"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50/80 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200/80 dark:border-indigo-800/70 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title={lang === 'bn' ? 'শাকের ভাইয়ের জন্য মান্থলি স্টেটমেন্ট স্লিপ তৈরি করুন' : 'Boss Monthly Statement Slip'}
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 shrink-0" />
               <span>{lang === 'bn' ? 'বস মান্থলি স্লিপ' : 'Boss Monthly Slip'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleSendWhatsAppBossStatement}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors shadow-2xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
               title={lang === 'bn' ? 'পুরো মাসের হিসাব সরাসরি হোয়াটসঅ্যাপে পাঠান' : 'Send Full Statement to WhatsApp'}
             >
-              <MessageCircle className="w-3.5 h-3.5" />
+              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
               <span>{lang === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}</span>
             </button>
 
             <button
+              type="button"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 rounded-lg transition-colors shadow-2xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
               title={lang === 'bn' ? 'সরাসরি প্রিন্ট বা PDF ফাইল সেভ করুন' : 'Print or Save PDF'}
             >
-              <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
+              <Printer className="w-3.5 h-3.5 text-slate-500 dark:text-slate-300 shrink-0" />
               <span>{lang === 'bn' ? 'প্রিন্ট / PDF' : 'Print / PDF'}</span>
             </button>
+          </div>
 
+          {/* Right Group: Primary Transaction Actions */}
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
             <button
+              type="button"
               onClick={handleOpenAddDeposit}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-4 text-xs font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'বেতন জমা (+)' : '+ Salary Deposit'}</span>
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>{lang === 'bn' ? 'বেতন জমা (+)' : 'Salary Deposit (+)'}</span>
             </button>
 
             <button
-              onClick={() => handleOpenLoanModal('loan_given')}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-300 dark:border-amber-700 rounded-lg transition-colors shadow-2xs cursor-pointer"
-            >
-              <HandCoins className="w-3.5 h-3.5 text-amber-700 dark:text-amber-300" />
-              <span>{lang === 'bn' ? 'লোন প্রদান / ফেরত (-/+)' : 'Fund Loan (-/+)'}</span>
-            </button>
-
-            <button
+              type="button"
               onClick={handleOpenAddExpense}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-800 rounded-lg transition-colors shadow-2xs cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 h-9 px-4 text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-800 rounded-lg transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4" />
-              <span>{lang === 'bn' ? 'দৈনিক খরচ (-)' : '+ Daily Expense'}</span>
+              <Plus className="w-4 h-4 shrink-0" />
+              <span>{lang === 'bn' ? 'দৈনিক খরচ (-)' : 'Daily Expense (-)'}</span>
             </button>
           </div>
         </div>
@@ -1194,11 +1207,11 @@ export const BossSalaryView: React.FC = () => {
                                 note: tx.note,
                               })
                             }
-                            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 rounded-md transition-colors cursor-pointer"
+                            className="p-1.5 text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 rounded-md transition-colors cursor-pointer"
                             title={lang === 'bn' ? 'ইনভয়েস / ভাউচার ছবি হোয়াটসঅ্যাপে পাঠান' : 'Send Invoice Image to WhatsApp'}
+                            aria-label={lang === 'bn' ? 'ইনভয়েস / ভাউচার ছবি হোয়াটসঅ্যাপে পাঠান' : 'Send Invoice Image to WhatsApp'}
                           >
                             <MessageCircle className="w-3.5 h-3.5" />
-                            <span className="hidden xl:inline">{lang === 'bn' ? 'হোয়াটসঅ্যাপ' : 'WhatsApp'}</span>
                           </button>
                           <button
                             type="button"
