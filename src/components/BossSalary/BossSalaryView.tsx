@@ -208,9 +208,38 @@ export const BossSalaryView: React.FC = () => {
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
   }, [periodAllBossTransactions]);
 
-  // Total outflow = regular expenses + loans given; Total inflow = deposits + loan returns
+  // Carry-forward opening balance from all months prior to selectedMonth
+  const previousOpeningBalance = useMemo(() => {
+    if (selectedMonth === 'all') return 0;
+    const prevDeposits = data.bossDeposits
+      .filter((d) => {
+        const m = (d.month || d.depositDate?.slice(0, 7) || '').trim();
+        return m.length === 7 && m < selectedMonth;
+      })
+      .reduce((acc, d) => acc + Number(d.amount || 0), 0);
+
+    const prevBossTx = data.transactions.filter((tx) => {
+      if (tx.section !== 'boss-salary') return false;
+      const m = (tx.date?.slice(0, 7) || '').trim();
+      return m.length === 7 && m < selectedMonth;
+    });
+
+    const prevIn = prevBossTx
+      .filter((tx) => tx.type === 'income')
+      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+    const prevOut = prevBossTx
+      .filter((tx) => tx.type !== 'income')
+      .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+    const net = prevDeposits + prevIn - prevOut;
+    return Math.abs(net) < 0.0005 ? 0 : net;
+  }, [data.bossDeposits, data.transactions, selectedMonth]);
+
+  // Total outflow = regular expenses + loans given; Total inflow = opening + deposits + loan returns
   const totalExpensesAndLoansOut = totalRegularExpenses + totalLoanGiven;
-  const remainingBalance = totalDeposited + totalLoanReturned - totalExpensesAndLoansOut;
+  const rawRemainingBalance =
+    previousOpeningBalance + totalDeposited + totalLoanReturned - totalExpensesAndLoansOut;
+  const remainingBalance = Math.abs(rawRemainingBalance) < 0.0005 ? 0 : rawRemainingBalance;
 
   // All-time cash in hand (for modal live balance preview)
   const allTimeRemainingBalance = useMemo(() => {
@@ -359,10 +388,19 @@ export const BossSalaryView: React.FC = () => {
         ? `\n• Fund Loans Given (-): ${totalLoanGiven.toFixed(3)} KD\n• Loans Returned (+): ${totalLoanReturned.toFixed(3)} KD`
         : '';
 
+    const prevLineBn =
+      selectedMonth !== 'all'
+        ? `• আগের মাসের ব্যালেন্স (জের): ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD\n`
+        : '';
+    const prevLineEn =
+      selectedMonth !== 'all'
+        ? `• Previous Balance (Opening): ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD\n`
+        : '';
+
     const message =
       lang === 'bn'
-        ? `সালামু আলাইকুম শাকের ভাই।\n${monthName} হিসাব বিবরণী:\n\n• মোট বেতন জমা (+): ${totalDeposited.toFixed(3)} KD\n• দৈনিক খরচ (-): ${totalRegularExpenses.toFixed(3)} KD${loanLineBn}\n• বর্তমানে হাতে নগদ ব্যালেন্স: ${remainingBalance.toFixed(3)} KD\n\nখাতওয়ারী বিবরণ:\n${lines || 'কোনো খরচ লিপিবদ্ধ হয়নি'}\n\nধন্যবাদ - জুয়েল`
-        : `Assalamu Alaikum Shaker Bhai.\nStatement for ${monthName}:\n\n• Salary Received (+): ${totalDeposited.toFixed(3)} KD\n• Regular Expenses (-): ${totalRegularExpenses.toFixed(3)} KD${loanLineEn}\n• Net Cash in Hand: ${remainingBalance.toFixed(3)} KD\n\nBreakdown:\n${lines || 'No expenses logged'}\n\nThank you - Juwel`;
+        ? `সালামু আলাইকুম শাকের ভাই।\n${monthName} হিসাব বিবরণী:\n\n${prevLineBn}• মোট বেতন জমা (+): ${totalDeposited.toFixed(3)} KD\n• দৈনিক খরচ (-): ${totalRegularExpenses.toFixed(3)} KD${loanLineBn}\n• বর্তমানে হাতে নগদ ব্যালেন্স: ${remainingBalance.toFixed(3)} KD\n\nখাতওয়ারী বিবরণ:\n${lines || 'কোনো খরচ লিপিবদ্ধ হয়নি'}\n\nধন্যবাদ - জুয়েল`
+        : `Assalamu Alaikum Shaker Bhai.\nStatement for ${monthName}:\n\n${prevLineEn}• Salary Received (+): ${totalDeposited.toFixed(3)} KD\n• Regular Expenses (-): ${totalRegularExpenses.toFixed(3)} KD${loanLineEn}\n• Net Cash in Hand: ${remainingBalance.toFixed(3)} KD\n\nBreakdown:\n${lines || 'No expenses logged'}\n\nThank you - Juwel`;
 
     const url = getWhatsAppUrl(undefined, message);
     const a = document.createElement('a');
@@ -496,11 +534,11 @@ export const BossSalaryView: React.FC = () => {
 
     rows.push([
       'SUMMARY',
-      '',
+      selectedMonth !== 'all' ? `Prev Bal: ${previousOpeningBalance.toFixed(3)} KD` : '',
       `Salary: +${totalDeposited.toFixed(3)} KD`,
       `Loan Rtn: +${totalLoanReturned.toFixed(3)} KD`,
       `Exp: -${totalRegularExpenses.toFixed(3)} | Loan Out: -${totalLoanGiven.toFixed(3)}`,
-      (totalDeposited + totalLoanReturned).toFixed(3),
+      (previousOpeningBalance + totalDeposited + totalLoanReturned).toFixed(3),
       `Bal: ${remainingBalance.toFixed(3)} KD`,
     ]);
 
@@ -539,7 +577,13 @@ export const BossSalaryView: React.FC = () => {
         </div>
 
         {/* Financial Summary Box for Shaker Bhai */}
-        <div className="grid grid-cols-4 gap-3 mt-6 p-4 bg-slate-50 border border-slate-300 rounded-lg text-center">
+        <div className="grid grid-cols-5 gap-3 mt-6 p-4 bg-slate-50 border border-slate-300 rounded-lg text-center">
+          <div className="border-r border-slate-300">
+            <p className="text-[11px] text-slate-500 font-bold uppercase">Prev. Balance</p>
+            <p className="text-base font-bold font-mono mt-1 text-slate-800">
+              {selectedMonth === 'all' ? '0.000 KD' : `${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD`}
+            </p>
+          </div>
           <div className="border-r border-slate-300">
             <p className="text-[11px] text-slate-500 font-bold uppercase">Salary Received (+)</p>
             <p className="text-base font-bold font-mono mt-1 text-slate-900">{totalDeposited.toFixed(3)} KD</p>
@@ -752,7 +796,11 @@ export const BossSalaryView: React.FC = () => {
               </p>
             </div>
             <p className="text-[11px] text-white/90 mt-2 font-medium">
-              {remainingBalance >= 0
+              {selectedMonth !== 'all'
+                ? lang === 'bn'
+                  ? `আগের জের: ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD • জমা − খরচ`
+                  : `Prev: ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD • Net Cash`
+                : remainingBalance >= 0
                 ? lang === 'bn'
                   ? '💼 জমা + লোন ফেরত − খরচ − লোন'
                   : '💼 Deposit + Returns − Expenses − Loans'
@@ -1271,6 +1319,35 @@ export const BossSalaryView: React.FC = () => {
                     </td>
                     <td className="py-1.5 px-3.5 text-right font-mono tabular-nums text-xs">
                       +{totalLoanReturned.toFixed(3)} KD
+                    </td>
+                    <td className="no-print"></td>
+                  </tr>
+                </>
+              )}
+              {selectedMonth !== 'all' && (
+                <>
+                  <tr className="bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-300">
+                    <td colSpan={4} className="py-1.5 px-3.5 text-right uppercase tracking-wider text-xs">
+                      {lang === 'bn' ? 'আগের মাসের ব্যালেন্স (জের):' : 'Previous Month Balance (Opening):'}
+                    </td>
+                    <td
+                      className={`py-1.5 px-3.5 text-right font-mono tabular-nums text-xs font-bold ${
+                        previousOpeningBalance >= 0
+                          ? 'text-indigo-700 dark:text-indigo-300'
+                          : 'text-rose-700 dark:text-rose-400'
+                      }`}
+                    >
+                      {previousOpeningBalance >= 0 ? '+' : ''}
+                      {previousOpeningBalance.toFixed(3)} KD
+                    </td>
+                    <td className="no-print"></td>
+                  </tr>
+                  <tr className="bg-emerald-50/40 dark:bg-emerald-950/20 border-t border-emerald-200/60 dark:border-emerald-900/40 font-semibold text-emerald-900 dark:text-emerald-300">
+                    <td colSpan={4} className="py-1.5 px-3.5 text-right uppercase tracking-wider text-xs">
+                      {lang === 'bn' ? 'চলতি মাসের বেতন জমা (+):' : 'Current Month Salary Deposited (+):'}
+                    </td>
+                    <td className="py-1.5 px-3.5 text-right font-mono tabular-nums text-xs font-bold">
+                      +{totalDeposited.toFixed(3)} KD
                     </td>
                     <td className="no-print"></td>
                   </tr>
@@ -1876,24 +1953,46 @@ export const BossSalaryView: React.FC = () => {
                 </div>
 
                 {/* Metrics */}
-                <div className="grid grid-cols-3 gap-2 text-center py-2 bg-slate-50 rounded-lg border border-slate-200">
-                  <div className="p-2 border-r border-slate-200">
-                    <span className="text-[10px] text-slate-500 font-semibold block uppercase">বেতন জমা (+)</span>
-                    <span className="font-mono text-xs font-bold text-emerald-700 block mt-0.5">
-                      +{totalDeposited.toFixed(3)} KD
-                    </span>
-                  </div>
-                  <div className="p-2 border-r border-slate-200">
-                    <span className="text-[10px] text-slate-500 font-semibold block uppercase">খরচ ও লোন (-)</span>
-                    <span className="font-mono text-xs font-bold text-rose-700 block mt-0.5">
-                      -{totalExpensesAndLoansOut.toFixed(3)} KD
-                    </span>
-                  </div>
-                  <div className="p-2">
-                    <span className="text-[10px] text-slate-500 font-semibold block uppercase">অবশিষ্ট ক্যাশ</span>
-                    <span className="font-mono text-xs font-bold text-indigo-700 block mt-0.5">
-                      {remainingBalance.toFixed(3)} KD
-                    </span>
+                <div className="bg-slate-50 rounded-lg border border-slate-200 overflow-hidden">
+                  {selectedMonth !== 'all' && (
+                    <div className="flex items-center justify-between px-3 py-2 bg-indigo-50/80 border-b border-slate-200 text-[11px]">
+                      <span className="font-semibold text-slate-700">
+                        {lang === 'bn' ? 'আগের মাসের ব্যালেন্স (জের):' : 'Previous Month Balance:'}
+                      </span>
+                      <span
+                        className={`font-mono font-bold ${
+                          previousOpeningBalance >= 0 ? 'text-indigo-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {previousOpeningBalance >= 0 ? '+' : ''}
+                        {previousOpeningBalance.toFixed(3)} KD
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-3 gap-2 text-center py-2">
+                    <div className="p-2 border-r border-slate-200">
+                      <span className="text-[10px] text-slate-500 font-semibold block uppercase">বেতন জমা (+)</span>
+                      <span className="font-mono text-xs font-bold text-emerald-700 block mt-0.5">
+                        +{totalDeposited.toFixed(3)} KD
+                      </span>
+                    </div>
+                    <div className="p-2 border-r border-slate-200">
+                      <span className="text-[10px] text-slate-500 font-semibold block uppercase">খরচ ও লোন (-)</span>
+                      <span className="font-mono text-xs font-bold text-rose-700 block mt-0.5">
+                        -{totalExpensesAndLoansOut.toFixed(3)} KD
+                      </span>
+                    </div>
+                    <div className="p-2">
+                      <span className="text-[10px] text-slate-500 font-semibold block uppercase">অবশিষ্ট ক্যাশ</span>
+                      <span
+                        className={`font-mono text-xs font-bold block mt-0.5 ${
+                          remainingBalance >= 0 ? 'text-indigo-700' : 'text-rose-700'
+                        }`}
+                      >
+                        {remainingBalance.toFixed(3)} KD
+                      </span>
+                    </div>
                   </div>
                 </div>
 
