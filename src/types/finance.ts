@@ -4,6 +4,7 @@ export type AccountSection =
   | 'kuwait-personal'
   | 'boss-salary'
   | 'emdad-expense'
+  | 'office-cash'
   | 'kuwait-extra-income'
   | 'savings-portfolio'
   | 'reports';
@@ -158,6 +159,26 @@ export interface KuwaitPayableTransaction {
   createdAt: string;
 }
 
+export interface OfficeCashLineItem {
+  id: string;
+  label: string; // কার বাবদ / কোন খাত
+  amount: number;
+  note?: string;
+}
+
+export interface OfficeCashEntry {
+  id: string;
+  type: 'opening' | 'cash_in' | 'expense'; // 'opening' = প্রারম্ভিক জের | 'cash_in' = অ্যাকাউন্টস থেকে ক্যাশ গ্রহণ (+) | 'expense' = ক্যাশ থেকে খরচ (-)
+  date: string; // YYYY-MM-DD
+  amount: number;
+  currency: 'KWD';
+  voucherNo?: string;
+  partyOrPurpose?: string; // কার বাবদ / প্রধান শিরোনাম
+  items?: OfficeCashLineItem[]; // কাগজের স্লিপের মতো কার বাবদ কত টাকা বিভাজন
+  note?: string;
+  createdAt: string;
+}
+
 export interface AppData {
   version: number;
   lastUpdated: string;
@@ -170,6 +191,7 @@ export interface AppData {
   kuwaitReceivableTransactions?: KuwaitReceivableTransaction[]; // Personal Receivable Transactions (ধার দেওয়া ও আদায়)
   kuwaitPayableLenders?: KuwaitPayableLender[]; // Personal Payable Lenders (ব্যক্তিগত দেনা অ্যাকাউন্ট)
   kuwaitPayableTransactions?: KuwaitPayableTransaction[]; // Personal Payable Transactions (ধার নেওয়া ও পরিশোধ)
+  officeCashEntries?: OfficeCashEntry[]; // Office / Accounts Daily Cash Handover & Expense Ledger (KWD)
   categories: Category[];
   transactions: Transaction[];
   bossDeposits: BossSalaryDeposit[];

@@ -6,6 +6,7 @@ import {
   DEFAULT_KUWAIT_RECEIVABLE_TRANSACTIONS,
   DEFAULT_KUWAIT_PAYABLE_LENDERS,
   DEFAULT_KUWAIT_PAYABLE_TRANSACTIONS,
+  DEFAULT_OFFICE_CASH_ENTRIES,
 } from './initialData';
 import {
   EncryptedBackupEnvelope,
@@ -119,6 +120,22 @@ export function validateAndSanitizeAppData(raw: unknown): AppData | null {
           amount: safeFiniteNumber(t.amount, 0),
         }))
       : DEFAULT_KUWAIT_PAYABLE_TRANSACTIONS,
+    officeCashEntries: Array.isArray(candidate.officeCashEntries)
+      ? candidate.officeCashEntries
+          .filter((e) => e && typeof e === 'object' && typeof e.id === 'string')
+          .map((e) => ({
+            ...e,
+            amount: safeFiniteNumber(e.amount, 0),
+            items: Array.isArray(e.items)
+              ? e.items
+                  .filter((item) => item && typeof item === 'object')
+                  .map((item) => ({
+                    ...item,
+                    amount: safeFiniteNumber(item.amount, 0),
+                  }))
+              : undefined,
+          }))
+      : DEFAULT_OFFICE_CASH_ENTRIES,
   };
 }
 
@@ -464,6 +481,12 @@ export function mergeAppData(cloudData: AppData, localData: AppData): AppData {
     kuwaitPayableTransactions: mergeById(
       cloudData.kuwaitPayableTransactions || [],
       localData.kuwaitPayableTransactions || []
+    ),
+    officeCashEntries: mergeById(
+      cloudData.officeCashEntries || [],
+      localData.officeCashEntries || []
+    ).sort(
+      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
     ),
     categories: mergeById(cloudData.categories, localData.categories),
     transactions: mergeById(cloudData.transactions, localData.transactions).sort(

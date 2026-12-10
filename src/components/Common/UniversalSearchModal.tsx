@@ -11,6 +11,7 @@ import {
   Calendar,
   Layers,
   ArrowRightLeft,
+  Banknote,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -208,6 +209,41 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
           currency: 'BDT',
           icon: PiggyBank,
           badgeColor: 'bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300',
+        });
+      }
+    });
+
+    // 7. Office Daily Cash search
+    (data.officeCashEntries || []).forEach((oce) => {
+      const partyMatch = oce.partyOrPurpose?.toLowerCase().includes(q);
+      const voucherMatch = oce.voucherNo?.toLowerCase().includes(q);
+      const noteMatch = oce.note?.toLowerCase().includes(q);
+      const itemMatch = oce.items?.some((it) => it.label.toLowerCase().includes(q));
+      const amountMatch = String(oce.amount).includes(q);
+      const dateMatch = oce.date.includes(q);
+
+      if (partyMatch || voucherMatch || noteMatch || itemMatch || amountMatch || dateMatch) {
+        list.push({
+          id: `oce-${oce.id}`,
+          section: 'office-cash',
+          sectionLabelBn: 'অফিস ডেইলি ক্যাশ',
+          sectionLabelEn: 'Office Daily Cash',
+          title:
+            oce.type === 'opening'
+              ? lang === 'bn' ? 'প্রারম্ভিক জের (Opening Cash)' : 'Opening Cash Balance'
+              : oce.type === 'cash_in'
+              ? lang === 'bn' ? 'অ্যাকাউন্টস ক্যাশ গ্রহণ' : 'Accounts Cash Received'
+              : oce.partyOrPurpose || (lang === 'bn' ? 'ক্যাশ খরচ' : 'Cash Expense'),
+          subtitle:
+            oce.type === 'cash_in' && oce.items && oce.items.length > 0
+              ? oce.items.map((it) => `${it.label}: ${it.amount.toFixed(3)}`).join(' · ')
+              : `${oce.note || ''} ${oce.voucherNo ? `(স্লিপ: ${oce.voucherNo})` : ''}`.trim(),
+          amount: oce.amount,
+          currency: 'KWD',
+          date: oce.date,
+          type: oce.type === 'expense' ? 'expense' : 'income',
+          icon: Banknote,
+          badgeColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
         });
       }
     });

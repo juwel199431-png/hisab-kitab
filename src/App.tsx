@@ -6,11 +6,13 @@
 import React from 'react';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { Header } from './components/Header';
+import { Sidebar } from './components/Layout/Sidebar';
 import { BangladeshBankingView } from './components/BangladeshBanking/BangladeshBankingView';
 import { DashboardView } from './components/Dashboard/DashboardView';
 import { KuwaitPersonalView } from './components/KuwaitPersonal/KuwaitPersonalView';
 import { BossSalaryView } from './components/BossSalary/BossSalaryView';
 import { EmdadBhaiView } from './components/EmdadBhai/EmdadBhaiView';
+import { OfficeCashView } from './components/OfficeCash/OfficeCashView';
 import { KuwaitExtraIncomeView } from './components/KuwaitExtraIncome/KuwaitExtraIncomeView';
 import { SavingsPortfolioView } from './components/SavingsPortfolio/SavingsPortfolioView';
 import { ReportsView } from './components/Reports/ReportsView';
@@ -52,6 +54,7 @@ const MainAppContent: React.FC = () => {
 
   const [isSyncBannerDismissed, setIsSyncBannerDismissed] = React.useState(false);
   const [isSigningInQuick, setIsSigningInQuick] = React.useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
   const handleQuickCloudSignIn = async () => {
     setIsSigningInQuick(true);
@@ -65,12 +68,20 @@ const MainAppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col font-sans transition-colors duration-200">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-sans transition-colors duration-200">
       {/* Security Fullscreen PIN Lock */}
       {isPinEnabled && isAppLocked && <PinLockScreen />}
 
-      {/* Top Bar Navigation */}
-      <Header />
+      {/* Left Side Panel Navigation (Desktop Fixed + Mobile Drawer) */}
+      <Sidebar
+        isMobileOpen={isMobileSidebarOpen}
+        onClose={() => setIsMobileSidebarOpen(false)}
+      />
+
+      {/* Right Content Shell */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        {/* Top Utility Header */}
+        <Header onOpenSidebar={() => setIsMobileSidebarOpen(true)} />
 
       {/* Live Cloud Sync Alert Strip (Alerts mobile/PC if signed out or sync error occurs) */}
       {!isCloudAuthLoading && (!isCloudOwnerVerified || cloudSyncError) && !isSyncBannerDismissed && (
@@ -137,6 +148,7 @@ const MainAppContent: React.FC = () => {
         {activeSection === 'bd-bank' && <BangladeshBankingView />}
         {activeSection === 'boss-salary' && <BossSalaryView />}
         {activeSection === 'emdad-expense' && <EmdadBhaiView />}
+        {activeSection === 'office-cash' && <OfficeCashView />}
         {activeSection === 'kuwait-personal' && <KuwaitPersonalView />}
         {activeSection === 'kuwait-extra-income' && <KuwaitPersonalView initialTab="extra-income" />}
         {activeSection === 'savings-portfolio' && <SavingsPortfolioView />}
@@ -230,6 +242,7 @@ const MainAppContent: React.FC = () => {
           </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 };

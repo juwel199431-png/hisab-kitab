@@ -9,6 +9,7 @@ import {
   KuwaitReceivableTransaction,
   KuwaitPayableLender,
   KuwaitPayableTransaction,
+  OfficeCashEntry,
 } from '../types/finance';
 
 export const DEFAULT_BANKS: BankAccount[] = [
@@ -104,6 +105,7 @@ export const DEFAULT_KUWAIT_RECEIVABLE_TRANSACTIONS: KuwaitReceivableTransaction
 
 export const DEFAULT_KUWAIT_PAYABLE_LENDERS: KuwaitPayableLender[] = [];
 export const DEFAULT_KUWAIT_PAYABLE_TRANSACTIONS: KuwaitPayableTransaction[] = [];
+export const DEFAULT_OFFICE_CASH_ENTRIES: OfficeCashEntry[] = [];
 
 export const DEFAULT_CATEGORIES: Category[] = [
   // Bangladesh Bank Income Categories
@@ -159,6 +161,7 @@ export const INITIAL_APP_DATA: AppData = {
   kuwaitReceivableTransactions: DEFAULT_KUWAIT_RECEIVABLE_TRANSACTIONS,
   kuwaitPayableLenders: DEFAULT_KUWAIT_PAYABLE_LENDERS,
   kuwaitPayableTransactions: DEFAULT_KUWAIT_PAYABLE_TRANSACTIONS,
+  officeCashEntries: DEFAULT_OFFICE_CASH_ENTRIES,
   categories: DEFAULT_CATEGORIES,
   bossDeposits: [],
   transactions: [

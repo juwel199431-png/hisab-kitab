@@ -2,14 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import {
   CloudUpload,
-  Landmark,
-  Coins,
-  Briefcase,
-  PiggyBank,
-  BarChart3,
   Globe2,
-  UserCheck,
-  LayoutDashboard,
   Eye,
   EyeOff,
   Sun,
@@ -21,28 +14,27 @@ import {
   SlidersHorizontal,
   Play,
   RefreshCw,
+  Menu,
+  Search,
 } from 'lucide-react';
-import { AccountSection } from '../types/finance';
 import { LiveGreetingClock } from './Common/LiveGreetingClock';
+import { NAV_SECTION_ITEMS } from './Layout/Sidebar';
 
-export const Header: React.FC = () => {
+interface HeaderProps {
+  onOpenSidebar?: () => void;
+}
+
+export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
   const {
-    data,
     lang,
     setLang,
-    t,
     activeSection,
-    setActiveSection,
-    setIsQuickAddOpen,
     setIsBackupModalOpen,
-    setIsCategoryModalOpen,
     isPrivacyMode,
     togglePrivacyMode,
     theme,
     toggleTheme,
-    setIsConverterOpen,
     setIsAlertsOpen,
-    totalAlertsCount,
     unreadAlertsCount,
     markAlertsAsSeen,
     isAlertSeen,
@@ -50,7 +42,6 @@ export const Header: React.FC = () => {
     setIsUniversalSearchOpen,
     isPinEnabled,
     setIsPinModalOpen,
-    lockApp,
     isCloudOwnerVerified,
     isCloudAuthLoading,
     cloudSyncError,
@@ -97,130 +88,63 @@ export const Header: React.FC = () => {
     setTimeout(() => setJustSynced(false), 2000);
   };
 
-  const navItems: {
-    id: AccountSection;
-    labelBn: string;
-    labelEn: string;
-    icon: React.ElementType;
-    activeGradient: string;
-    idleBg: string;
-    idleText: string;
-    idleBorder: string;
-    iconIdle: string;
-  }[] = [
-    {
-      id: 'dashboard',
-      labelBn: 'ড্যাশবোর্ড',
-      labelEn: 'Dashboard',
-      icon: LayoutDashboard,
-      activeGradient: 'from-indigo-600 via-violet-600 to-indigo-700 text-white shadow-md shadow-indigo-500/25 border-indigo-400/40',
-      idleBg: 'bg-indigo-50/70 hover:bg-indigo-100/90 dark:bg-slate-800/80 dark:hover:bg-indigo-950/60',
-      idleText: 'text-indigo-950 dark:text-indigo-200',
-      idleBorder: 'border-indigo-200/90 hover:border-indigo-300 dark:border-slate-700/80 dark:hover:border-indigo-700',
-      iconIdle: 'text-indigo-600 dark:text-indigo-400',
-    },
-    {
-      id: 'bd-bank',
-      labelBn: 'বাংলাদেশের ব্যাংকের হিসাব বিবরনী',
-      labelEn: 'BD Bank Accounts',
-      icon: Landmark,
-      activeGradient: 'from-teal-600 via-emerald-600 to-teal-800 text-white shadow-md shadow-emerald-500/25 border-teal-400/40',
-      idleBg: 'bg-teal-50/70 hover:bg-teal-100/90 dark:bg-slate-800/80 dark:hover:bg-teal-950/60',
-      idleText: 'text-teal-950 dark:text-teal-200',
-      idleBorder: 'border-teal-200/90 hover:border-teal-300 dark:border-slate-700/80 dark:hover:border-teal-700',
-      iconIdle: 'text-teal-600 dark:text-teal-400',
-    },
-    {
-      id: 'boss-salary',
-      labelBn: 'শাকের ভাই এর বেতন হিসাব',
-      labelEn: 'Shaker Bhai Salary',
-      icon: Briefcase,
-      activeGradient: 'from-amber-500 via-orange-500 to-amber-700 text-white shadow-md shadow-amber-500/25 border-amber-400/40',
-      idleBg: 'bg-amber-50/70 hover:bg-amber-100/90 dark:bg-slate-800/80 dark:hover:bg-amber-950/50',
-      idleText: 'text-amber-950 dark:text-amber-200',
-      idleBorder: 'border-amber-200/90 hover:border-amber-300 dark:border-slate-700/80 dark:hover:border-amber-700',
-      iconIdle: 'text-amber-600 dark:text-amber-400',
-    },
-    {
-      id: 'emdad-expense',
-      labelBn: 'ইমদাদ ভাই এর হিসাব',
-      labelEn: 'Emdad Bhai Expenses',
-      icon: UserCheck,
-      activeGradient: 'from-orange-500 via-rose-500 to-red-600 text-white shadow-md shadow-orange-500/25 border-orange-400/40',
-      idleBg: 'bg-orange-50/70 hover:bg-orange-100/90 dark:bg-slate-800/80 dark:hover:bg-orange-950/50',
-      idleText: 'text-orange-950 dark:text-orange-200',
-      idleBorder: 'border-orange-200/90 hover:border-orange-300 dark:border-slate-700/80 dark:hover:border-orange-700',
-      iconIdle: 'text-orange-600 dark:text-orange-400',
-    },
-    {
-      id: 'kuwait-personal',
-      labelBn: 'কুয়েত এর পার্সোনাল হিসাব',
-      labelEn: 'Kuwait Personal',
-      icon: Coins,
-      activeGradient: 'from-rose-500 via-pink-600 to-rose-700 text-white shadow-md shadow-rose-500/25 border-rose-400/40',
-      idleBg: 'bg-rose-50/70 hover:bg-rose-100/90 dark:bg-slate-800/80 dark:hover:bg-rose-950/50',
-      idleText: 'text-rose-950 dark:text-rose-200',
-      idleBorder: 'border-rose-200/90 hover:border-rose-300 dark:border-slate-700/80 dark:hover:border-rose-700',
-      iconIdle: 'text-rose-600 dark:text-rose-400',
-    },
-    {
-      id: 'savings-portfolio',
-      labelBn: 'ডিপিএস ও ইন্সুরেন্স',
-      labelEn: 'DPS & Savings',
-      icon: PiggyBank,
-      activeGradient: 'from-purple-600 via-fuchsia-600 to-indigo-800 text-white shadow-md shadow-purple-500/25 border-purple-400/40',
-      idleBg: 'bg-purple-50/70 hover:bg-purple-100/90 dark:bg-slate-800/80 dark:hover:bg-purple-950/50',
-      idleText: 'text-purple-950 dark:text-purple-200',
-      idleBorder: 'border-purple-200/90 hover:border-purple-300 dark:border-slate-700/80 dark:hover:border-purple-700',
-      iconIdle: 'text-purple-600 dark:text-purple-400',
-    },
-    {
-      id: 'reports',
-      labelBn: 'মাসিক রিপোর্ট',
-      labelEn: 'Reports',
-      icon: BarChart3,
-      activeGradient: 'from-cyan-600 via-blue-600 to-indigo-800 text-white shadow-md shadow-cyan-500/25 border-cyan-400/40',
-      idleBg: 'bg-cyan-50/70 hover:bg-cyan-100/90 dark:bg-slate-800/80 dark:hover:bg-cyan-950/50',
-      idleText: 'text-cyan-950 dark:text-cyan-200',
-      idleBorder: 'border-cyan-200/90 hover:border-cyan-300 dark:border-slate-700/80 dark:hover:border-cyan-700',
-      iconIdle: 'text-cyan-600 dark:text-cyan-400',
-    },
-  ];
-
   const hasUnreadOverdueAlerts = smartAlerts.some((a) => a.isOverdue && !isAlertSeen(a.id, true));
 
-  const customSubtitle = themePrefs.profileTitle?.trim();
+  const currentNav =
+    NAV_SECTION_ITEMS.find(
+      (item) =>
+        item.id === activeSection ||
+        (item.id === 'kuwait-personal' && activeSection === 'kuwait-extra-income')
+    ) || NAV_SECTION_ITEMS[0];
+  const ActiveIcon = currentNav.icon;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 no-print shadow-xs transition-colors duration-200">
-      {/* Tier 1: Modern Brand Identity & Control Center */}
+    <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 no-print transition-colors duration-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
-        {/* Modern Brand Identity */}
+        {/* Left Zone: Mobile Drawer Trigger + Brand OR Desktop Active Section Context */}
         <div className="flex items-center gap-3 min-w-0">
-          <div className="relative w-11 h-11 rounded-xl shadow-md border border-emerald-500/30 overflow-hidden shrink-0 bg-white dark:bg-slate-800 p-0.5">
-            <img
-              src="/assets/aistudio/Hisabify_Personal_Finance_Logo_dcec8d4f.png"
-              alt="Hisabify Official Logo"
-              className="w-full h-full object-contain rounded-lg"
-            />
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-lg md:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-none truncate">
+          {/* Mobile Hamburger Trigger */}
+          <button
+            type="button"
+            onClick={onOpenSidebar}
+            aria-label={lang === 'bn' ? 'মেনু খুলুন' : 'Open menu'}
+            className="lg:hidden w-10 h-10 rounded-xl flex items-center justify-center text-slate-700 dark:text-slate-200 bg-slate-100/90 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 cursor-pointer shrink-0 transition-colors"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          {/* Mobile Compact Brand */}
+          <div className="flex lg:hidden items-center gap-2 min-w-0">
+            <div className="w-8 h-8 rounded-lg border border-emerald-500/30 overflow-hidden shrink-0 bg-white dark:bg-slate-800 p-0.5">
+              <img
+                src="/assets/aistudio/Hisabify_Personal_Finance_Logo_dcec8d4f.png"
+                alt="Hisab Kitab Logo"
+                className="w-full h-full object-contain rounded-md"
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
                 {lang === 'bn' ? 'হিসাব কিতাব' : 'Hisab Kitab'}
               </h1>
-              <span className="text-[9px] font-black px-1.5 py-0.5 rounded-sm bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/80 tracking-wider uppercase shrink-0">
-                PRO
-              </span>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                {lang === 'bn' ? currentNav.labelBn : currentNav.labelEn}
+              </p>
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold truncate mt-0.5 max-w-[200px] sm:max-w-xs">
-              {customSubtitle || (lang === 'bn' ? 'বাংলাদেশ ও কুয়েত ফাইনান্স ম্যানেজার' : 'Personal & Work Finance')}
-            </p>
+          </div>
+
+          {/* Desktop Active Section Header */}
+          <div className="hidden lg:flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-center shrink-0">
+              <ActiveIcon className={`w-4 h-4 ${currentNav.iconColor}`} />
+            </div>
+            <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white truncate">
+              {lang === 'bn' ? currentNav.labelBn : currentNav.labelEn}
+            </h1>
           </div>
         </div>
 
-        {/* Center: Minimal Live Greeting Pill (Desktop Only) */}
-        <div className="hidden lg:flex items-center justify-center">
+        {/* Center Zone: Minimal Live Greeting (Desktop XL Only) */}
+        <div className="hidden xl:flex items-center justify-center">
           <LiveGreetingClock
             lang={lang}
             userName={themePrefs.userName}
@@ -229,9 +153,9 @@ export const Header: React.FC = () => {
           />
         </div>
 
-        {/* Right Side: Minimal, Sleek 2-Element Control Bar */}
+        {/* Right Zone: Cloud Sync + Utility Controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* 1. Quiet Live Sync Pill */}
+          {/* Live Sync Button */}
           <button
             onClick={handleSyncClick}
             disabled={isCloudSyncing}
@@ -310,9 +234,18 @@ export const Header: React.FC = () => {
             )}
           </button>
 
-          {/* 2. Unified Minimal Action Pill (Privacy, Alerts, Backup, More Menu) */}
+          {/* Action Utility Cluster */}
           <div className="relative" ref={menuRef}>
             <div className="flex items-center gap-0.5 bg-slate-100/85 dark:bg-slate-800/85 p-1 rounded-full border border-slate-200/80 dark:border-slate-700/70">
+              {/* Mobile Quick Search */}
+              <button
+                onClick={() => setIsUniversalSearchOpen(true)}
+                className="lg:hidden p-1.5 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 transition-all cursor-pointer"
+                title={lang === 'bn' ? 'খুঁজুন' : 'Search'}
+              >
+                <Search className="w-3.5 h-3.5" />
+              </button>
+
               {/* Privacy Toggle */}
               <button
                 onClick={togglePrivacyMode}
@@ -358,7 +291,7 @@ export const Header: React.FC = () => {
                 <CloudUpload className="w-3.5 h-3.5" />
               </button>
 
-              {/* Sleek Settings & Customization Popover Trigger */}
+              {/* Settings Popover Trigger */}
               <button
                 onClick={() => setIsMenuOpen((prev) => !prev)}
                 className={`relative p-1.5 rounded-full transition-all cursor-pointer ${
@@ -378,7 +311,6 @@ export const Header: React.FC = () => {
             {/* Minimal Floating Settings & Appearance Dropdown */}
             {isMenuOpen && (
               <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200/90 dark:border-slate-700/80 p-1.5 z-50 animate-fade-in">
-                {/* Theme & Font Studio */}
                 <button
                   onClick={() => {
                     setIsMenuOpen(false);
@@ -392,7 +324,6 @@ export const Header: React.FC = () => {
                   </span>
                 </button>
 
-                {/* Dark / Light Mode Quick Toggle */}
                 <button
                   onClick={() => {
                     toggleTheme();
@@ -418,7 +349,6 @@ export const Header: React.FC = () => {
                   </span>
                 </button>
 
-                {/* Security & Cloud Lock */}
                 <button
                   onClick={() => {
                     setIsMenuOpen(false);
@@ -445,7 +375,6 @@ export const Header: React.FC = () => {
                   </span>
                 </button>
 
-                {/* Language Switcher */}
                 <button
                   onClick={() => {
                     setLang(lang === 'bn' ? 'en' : 'bn');
@@ -464,7 +393,6 @@ export const Header: React.FC = () => {
 
                 <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
 
-                {/* Replay Welcome Intro */}
                 <button
                   onClick={() => {
                     setIsMenuOpen(false);
@@ -480,33 +408,6 @@ export const Header: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Tier 2: Dedicated Full-Width Account Heads Navigation Strip */}
-      <div className="border-t border-slate-200/80 dark:border-slate-800/80 bg-slate-50/80 dark:bg-slate-900/90 py-2 shadow-inner">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <nav className="flex items-center gap-2 overflow-x-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] py-0.5">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveSection(item.id)}
-                  className={`flex items-center gap-2 px-4 py-2 text-xs md:text-sm font-bold rounded-xl whitespace-nowrap shrink-0 transition-all border cursor-pointer select-none ${
-                    isActive
-                      ? `bg-linear-to-r ${item.activeGradient} shadow-md scale-[1.02]`
-                      : `${item.idleBg} ${item.idleText} ${item.idleBorder} shadow-2xs hover:scale-[1.01]`
-                  }`}
-                >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : item.iconIdle}`} />
-                  <span className="tracking-tight">{lang === 'bn' ? item.labelBn : item.labelEn}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-      </div>
     </header>
   );
 };
-

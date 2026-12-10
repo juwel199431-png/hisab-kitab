@@ -13,6 +13,7 @@ import {
   KuwaitReceivableTransaction,
   KuwaitPayableLender,
   KuwaitPayableTransaction,
+  OfficeCashEntry,
   SmartAlert,
   Transaction,
 } from '../types/finance';
@@ -238,6 +239,19 @@ interface FinanceContextType {
   addKuwaitPayableTransaction: (tx: Omit<KuwaitPayableTransaction, 'id' | 'createdAt'>) => KuwaitPayableTransaction;
   updateKuwaitPayableTransaction: (id: string, updates: Partial<KuwaitPayableTransaction>) => void;
   deleteKuwaitPayableTransaction: (id: string) => void;
+  // Office / Accounts Daily Cash Handover & Expense Ledger
+  getOfficeCashSummary: (filterMode?: 'day' | 'month' | 'all', filterValue?: string) => {
+    priorCarryForward: number;
+    openingBalance: number;
+    totalCashIn: number;
+    totalExpense: number;
+    closingBalance: number;
+    cashInCount: number;
+    expenseCount: number;
+  };
+  addOfficeCashEntry: (entry: Omit<OfficeCashEntry, 'id' | 'createdAt' | 'currency'>) => OfficeCashEntry;
+  updateOfficeCashEntry: (id: string, updates: Partial<OfficeCashEntry>) => void;
+  deleteOfficeCashEntry: (id: string) => void;
   restoreAllData: (newData: AppData) => void;
   resetToDemoData: () => void;
 
@@ -1493,6 +1507,95 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
+  // Office / Accounts Daily Cash Handover & Expense Ledger
+  const getOfficeCashSummary = (filterMode: 'day' | 'month' | 'all' = 'all', filterValue?: string) => {
+    const entries = data.officeCashEntries || [];
+    let priorCarryForward = 0;
+    let periodOpening = 0;
+    let totalCashIn = 0;
+    let totalExpense = 0;
+    let cashInCount = 0;
+    let expenseCount = 0;
+
+    for (const entry of entries) {
+      const amt = Number(entry.amount || 0);
+      const entryDate = (entry.date || '').slice(0, 10);
+      const entryMonth = (entry.date || '').slice(0, 7);
+
+      if (filterMode === 'day' && filterValue) {
+        if (entryDate < filterValue) {
+          priorCarryForward += entry.type === 'expense' ? -amt : amt;
+          continue;
+        }
+        if (entryDate !== filterValue) continue;
+      } else if (filterMode === 'month' && filterValue) {
+        if (entryMonth < filterValue) {
+          priorCarryForward += entry.type === 'expense' ? -amt : amt;
+          continue;
+        }
+        if (entryMonth !== filterValue) continue;
+      }
+
+      if (entry.type === 'opening') {
+        periodOpening += amt;
+      } else if (entry.type === 'cash_in') {
+        totalCashIn += amt;
+        cashInCount += 1;
+      } else {
+        totalExpense += amt;
+        expenseCount += 1;
+      }
+    }
+
+    const normPrior = Math.abs(priorCarryForward) < 0.0005 ? 0 : priorCarryForward;
+    const rawOpen = normPrior + periodOpening;
+    const openingBalance = Math.abs(rawOpen) < 0.0005 ? 0 : rawOpen;
+    const rawClose = openingBalance + totalCashIn - totalExpense;
+    const closingBalance = Math.abs(rawClose) < 0.0005 ? 0 : rawClose;
+
+    return {
+      priorCarryForward: normPrior,
+      openingBalance,
+      totalCashIn,
+      totalExpense,
+      closingBalance,
+      cashInCount,
+      expenseCount,
+    };
+  };
+
+  const addOfficeCashEntry = (entry: Omit<OfficeCashEntry, 'id' | 'createdAt' | 'currency'>): OfficeCashEntry => {
+    const autoVoucher = entry.voucherNo && entry.voucherNo.trim() ? entry.voucherNo.trim() : getNextVoucherNo();
+    const newEntry: OfficeCashEntry = {
+      ...entry,
+      voucherNo: autoVoucher,
+      id: `oce-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      currency: 'KWD',
+      createdAt: new Date().toISOString(),
+    };
+    setData((prev) => ({
+      ...prev,
+      officeCashEntries: [newEntry, ...(prev.officeCashEntries || [])],
+    }));
+    return newEntry;
+  };
+
+  const updateOfficeCashEntry = (id: string, updates: Partial<OfficeCashEntry>) => {
+    setData((prev) => ({
+      ...prev,
+      officeCashEntries: (prev.officeCashEntries || []).map((e) =>
+        e.id === id ? { ...e, ...updates } : e
+      ),
+    }));
+  };
+
+  const deleteOfficeCashEntry = (id: string) => {
+    setData((prev) => ({
+      ...prev,
+      officeCashEntries: (prev.officeCashEntries || []).filter((e) => e.id !== id),
+    }));
+  };
+
   const restoreAllData = (newData: AppData) => {
     const validated = validateAndSanitizeAppData(newData);
     if (!validated) return;
@@ -1912,6 +2015,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         addKuwaitPayableTransaction,
         updateKuwaitPayableTransaction,
         deleteKuwaitPayableTransaction,
+        getOfficeCashSummary,
+        addOfficeCashEntry,
+        updateOfficeCashEntry,
+        deleteOfficeCashEntry,
         restoreAllData,
         resetToDemoData,
         isUniversalSearchOpen,
