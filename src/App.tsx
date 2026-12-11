@@ -68,7 +68,16 @@ const MainAppContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex font-sans transition-colors duration-200">
+    <div className="relative min-h-screen w-full max-w-full overflow-x-clip bg-[#eef5fb] dark:bg-[#060b16] text-slate-900 dark:text-slate-100 flex font-sans transition-colors duration-200">
+      {/* Soft Pastel Ambient Aura Layer (gives Liquid Glass panels authentic color refraction) */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0 no-print" aria-hidden="true">
+        <div className="absolute -top-28 -left-24 w-[460px] h-[460px] rounded-full bg-emerald-200/60 dark:bg-emerald-500/15 blur-[100px]" />
+        <div className="absolute top-[28%] left-12 w-[380px] h-[380px] rounded-full bg-sky-200/65 dark:bg-cyan-500/12 blur-[110px]" />
+        <div className="absolute -bottom-24 -left-16 w-[440px] h-[440px] rounded-full bg-indigo-200/55 dark:bg-indigo-500/15 blur-[110px]" />
+        <div className="absolute -top-20 right-[12%] w-[420px] h-[420px] rounded-full bg-teal-100/60 dark:bg-teal-500/10 blur-[120px]" />
+        <div className="absolute bottom-[8%] right-[8%] w-[360px] h-[360px] rounded-full bg-rose-100/45 dark:bg-violet-500/10 blur-[120px]" />
+      </div>
+
       {/* Security Fullscreen PIN Lock */}
       {isPinEnabled && isAppLocked && <PinLockScreen />}
 
@@ -79,7 +88,7 @@ const MainAppContent: React.FC = () => {
       />
 
       {/* Right Content Shell */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col min-h-screen">
         {/* Top Utility Header */}
         <Header onOpenSidebar={() => setIsMobileSidebarOpen(true)} />
 
@@ -194,8 +203,8 @@ const MainAppContent: React.FC = () => {
         lang={lang}
       />
 
-      {/* Quiet Footer */}
-      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 mt-auto text-xs text-slate-500 dark:text-slate-400 no-print transition-colors duration-200">
+      {/* Quiet Liquid Glass Footer */}
+      <footer className="bg-white/55 dark:bg-slate-900/50 backdrop-blur-xl border-t border-white/75 dark:border-white/10 py-6 mt-auto text-xs text-slate-600 dark:text-slate-400 no-print transition-colors duration-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg border border-emerald-500/30 overflow-hidden bg-white dark:bg-slate-800 p-0.5 shrink-0 shadow-2xs">

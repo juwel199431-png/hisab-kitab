@@ -55,9 +55,8 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
-
   const results = useMemo<SearchResultItem[]>(() => {
+    if (!isOpen) return [];
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
@@ -249,7 +248,9 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
     });
 
     return list.slice(0, 20); // Top 20 results for fast response
-  }, [query, data, lang]);
+  }, [isOpen, query, data, lang]);
+
+  if (!isOpen) return null;
 
   const handleSelect = (item: SearchResultItem) => {
     setActiveSection(item.section);
