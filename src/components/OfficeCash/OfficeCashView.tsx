@@ -19,6 +19,8 @@ import {
   Users,
   Receipt,
   Wallet,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { OfficeCashEntry, OfficeCashLineItem } from '../../types/finance';
 import { formatCurrency, formatDate, formatMonth } from '../../utils/formatters';
@@ -76,6 +78,7 @@ export const OfficeCashView: React.FC = () => {
   const [isCashInModalOpen, setIsCashInModalOpen] = useState(false);
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isSlipOpen, setIsSlipOpen] = useState(false);
+  const [isSlipCopied, setIsSlipCopied] = useState(false);
   const [editingEntry, setEditingEntry] = useState<OfficeCashEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OfficeCashEntry | null>(null);
   const [shareVoucher, setShareVoucher] = useState<VoucherData | null>(null);
@@ -523,33 +526,85 @@ export const OfficeCashView: React.FC = () => {
     setDeleteTarget(null);
   };
 
+  const buildSlipSummaryText = () => {
+    const depositLines = slipDepositItems
+      .map((p) => `• ${p.name}: +${p.cashIn.toFixed(3)} KD`)
+      .join('\n');
+
+    const expenseLines = slipExpenseItems
+      .map((p) => `• ${p.name}: -${p.expense.toFixed(3)} KD`)
+      .join('\n');
+
+    if (lang === 'bn') {
+      return (
+        `*DAILY CASH HANDOVER SLIP*\n` +
+        `অফিস ডেইলি ক্যাশ (${periodDisplayLabel})\n\n` +
+        `• পূর্বের জের (Opening Cash): ${periodSummary.openingBalance.toFixed(3)} KD\n` +
+        `• ক্যাশ গ্রহণ (+): +${periodSummary.totalCashIn.toFixed(3)} KD\n` +
+        `• ক্যাশ খরচ (-): -${periodSummary.totalExpense.toFixed(3)} KD\n` +
+        `• হাতে ক্যাশ (Closing): *${periodSummary.closingBalance.toFixed(3)} KD*` +
+        (depositLines
+          ? `\n\n*জমা সমূহ (+${periodSummary.totalCashIn.toFixed(3)} KD):*\n${depositLines}`
+          : '') +
+        (expenseLines
+          ? `\n\n*খরচ সমূহ (-${periodSummary.totalExpense.toFixed(3)} KD):*\n${expenseLines}`
+          : '')
+      );
+    }
+
+    return (
+      `*DAILY CASH HANDOVER SLIP*\n` +
+      `Period: ${periodDisplayLabel}\n\n` +
+      `• Opening Cash: ${periodSummary.openingBalance.toFixed(3)} KD\n` +
+      `• Cash Received (+): +${periodSummary.totalCashIn.toFixed(3)} KD\n` +
+      `• Cash Expenses (-): -${periodSummary.totalExpense.toFixed(3)} KD\n` +
+      `• Closing Cash in Hand: *${periodSummary.closingBalance.toFixed(3)} KD*` +
+      (depositLines
+        ? `\n\n*Cash Received (+${periodSummary.totalCashIn.toFixed(3)} KD):*\n${depositLines}`
+        : '') +
+      (expenseLines
+        ? `\n\n*Expenses (-${periodSummary.totalExpense.toFixed(3)} KD):*\n${expenseLines}`
+        : '')
+    );
+  };
+
+  const handleCopySlipSummary = async () => {
+    const text = buildSlipSummaryText();
+    let copied = false;
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (!copied) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        copied = document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(textarea);
+    }
+
+    if (copied) {
+      setIsSlipCopied(true);
+      setTimeout(() => setIsSlipCopied(false), 2500);
+    }
+  };
+
   const handleSendWhatsAppSummary = () => {
-    const cashInLines = periodCashInEntries
-      .map((e) => {
-        const itemsText =
-          e.items && e.items.length > 0
-            ? e.items.map((it) => `   - ${it.label}: ${it.amount.toFixed(3)} KD`).join('\n')
-            : `   - ${e.partyOrPurpose || 'Accounts Cash'}: ${e.amount.toFixed(3)} KD`;
-        return `• ${formatDate(e.date, lang)} (+${e.amount.toFixed(3)} KD)${e.voucherNo ? ` [#${e.voucherNo}]` : ''}\n${itemsText}`;
-      })
-      .join('\n');
-
-    const expenseLines = periodExpenseEntries
-      .map(
-        (e) =>
-          `• ${e.partyOrPurpose || 'Expense'}: -${e.amount.toFixed(3)} KD${e.note ? ` (${e.note})` : ''}`
-      )
-      .join('\n');
-
-    const msg =
-      lang === 'bn'
-        ? `অফিস ডেইলি ক্যাশ হিসাব (${periodDisplayLabel}):\n\n• পূর্বের জের (Opening): ${periodSummary.openingBalance.toFixed(3)} KD\n• অ্যাকাউন্টস ক্যাশ গ্রহণ (+): +${periodSummary.totalCashIn.toFixed(3)} KD\n• ক্যাশ খরচ (-): -${periodSummary.totalExpense.toFixed(3)} KD\n• হাতে অবশিষ্ট ক্যাশ (Closing): ${periodSummary.closingBalance.toFixed(3)} KD${
-            cashInLines ? `\n\nক্যাশ গ্রহণের বিবরণ:\n${cashInLines}` : ''
-          }${expenseLines ? `\n\nখরচের বিবরণ:\n${expenseLines}` : ''}`
-        : `Office Daily Cash Report (${periodDisplayLabel}):\n\n• Opening Balance: ${periodSummary.openingBalance.toFixed(3)} KD\n• Cash Received (+): +${periodSummary.totalCashIn.toFixed(3)} KD\n• Cash Expenses (-): -${periodSummary.totalExpense.toFixed(3)} KD\n• Closing Cash in Hand: ${periodSummary.closingBalance.toFixed(3)} KD${
-            cashInLines ? `\n\nCash Handover Details:\n${cashInLines}` : ''
-          }${expenseLines ? `\n\nExpenses:\n${expenseLines}` : ''}`;
-
+    const msg = buildSlipSummaryText();
     const url = getWhatsAppUrl(undefined, msg);
     const a = document.createElement('a');
     a.href = url;
@@ -1888,11 +1943,24 @@ export const OfficeCashView: React.FC = () => {
             <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={handleSendWhatsAppSummary}
-                className="px-3.5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg flex items-center gap-1.5 cursor-pointer"
+                onClick={handleCopySlipSummary}
+                className={`px-4 py-2 text-xs font-bold text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  isSlipCopied
+                    ? 'bg-indigo-600 hover:bg-indigo-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
               >
-                <MessageCircle className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'হোয়াটসঅ্যাপে পাঠান' : 'Share WhatsApp'}</span>
+                {isSlipCopied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{lang === 'bn' ? 'কপি হয়েছে!' : 'Copied!'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>{lang === 'bn' ? 'স্লিপ কপি করুন' : 'Copy Summary'}</span>
+                  </>
+                )}
               </button>
               <div className="flex items-center gap-2">
                 <button
