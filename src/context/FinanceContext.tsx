@@ -16,6 +16,8 @@ import {
   OfficeCashEntry,
   BdReceivableBorrower,
   BdReceivableTransaction,
+  AmanatParty,
+  AmanatTransaction,
   SmartAlert,
   Transaction,
 } from '../types/finance';
@@ -277,6 +279,35 @@ interface FinanceContextType {
   addBdReceivableTransaction: (tx: Omit<BdReceivableTransaction, 'id' | 'createdAt' | 'currency'>) => BdReceivableTransaction;
   updateBdReceivableTransaction: (id: string, updates: Partial<BdReceivableTransaction>) => void;
   deleteBdReceivableTransaction: (id: string) => void;
+  // Kuwait Client Amanat / Held Deposit Fund (কুয়েতে কারো টাকা জমা রেখে খরচ, কালেকশন ও বুঝিয়ে দেওয়া)
+  getAmanatTotals: () => {
+    totalDeposited: number;
+    totalSpent: number;
+    totalCollected: number;
+    totalSettled: number;
+    totalHeldBalance: number;
+    totalUncollectedExpense: number;
+    activePartiesCount: number;
+    settledPartiesCount: number;
+    totalPartiesCount: number;
+    transactionsCount: number;
+  };
+  getAmanatPartySummary: (partyId: string) => {
+    totalDeposited: number;
+    totalSpent: number;
+    totalCollected: number;
+    totalSettled: number;
+    heldBalance: number;
+    uncollectedExpenses: AmanatTransaction[];
+    uncollectedExpenseTotal: number;
+    transactions: AmanatTransaction[];
+  };
+  addAmanatParty: (party: Omit<AmanatParty, 'id' | 'createdAt'>) => AmanatParty;
+  updateAmanatParty: (id: string, updates: Partial<AmanatParty>) => void;
+  deleteAmanatParty: (id: string) => void;
+  addAmanatTransaction: (tx: Omit<AmanatTransaction, 'id' | 'createdAt' | 'currency'>) => AmanatTransaction;
+  updateAmanatTransaction: (id: string, updates: Partial<AmanatTransaction>) => void;
+  deleteAmanatTransaction: (id: string) => void;
   restoreAllData: (newData: AppData) => void;
   resetToDemoData: () => void;
 
@@ -1007,7 +1038,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       data.bossDeposits,
       data.kuwaitReceivableTransactions,
       data.kuwaitPayableTransactions,
-      data.bdReceivableTransactions
+      data.bdReceivableTransactions,
+      data.amanatTransactions
     );
   };
 
@@ -1750,6 +1782,199 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
+  // Kuwait Client Amanat / Held Deposit Fund Handlers
+  const getAmanatPartySummary = useCallback(
+    (partyId: string) => {
+      const txs = (data.amanatTransactions || []).filter((t) => t.partyId === partyId);
+      const totalDeposited = txs
+        .filter((t) => t.type === 'deposit')
+        .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const totalSpent = txs
+        .filter((t) => t.type === 'expense')
+        .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const totalCollected = txs
+        .filter((t) => t.type === 'collection')
+        .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const totalSettled = txs
+        .filter((t) => t.type === 'settlement')
+        .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+      const rawHeld = totalDeposited + totalCollected - totalSpent - totalSettled;
+      const heldBalance = Math.abs(rawHeld) < 0.0005 ? 0 : rawHeld;
+
+      const sortedTxs = txs
+        .slice()
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime() || new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+      const uncollectedExpenses = sortedTxs.filter(
+        (t) => t.type === 'expense' && !t.isCollected
+      );
+      const uncollectedExpenseTotal = uncollectedExpenses.reduce(
+        (acc, t) => acc + Number(t.amount || 0),
+        0
+      );
+
+      return {
+        totalDeposited,
+        totalSpent,
+        totalCollected,
+        totalSettled,
+        heldBalance,
+        uncollectedExpenses,
+        uncollectedExpenseTotal,
+        transactions: sortedTxs,
+      };
+    },
+    [data.amanatTransactions]
+  );
+
+  const getAmanatTotals = useCallback(() => {
+    const parties = data.amanatParties || [];
+    const txs = data.amanatTransactions || [];
+
+    const totalDeposited = txs
+      .filter((t) => t.type === 'deposit')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+    const totalSpent = txs
+      .filter((t) => t.type === 'expense')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+    const totalCollected = txs
+      .filter((t) => t.type === 'collection')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+    const totalSettled = txs
+      .filter((t) => t.type === 'settlement')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+    const rawTotalHeld = totalDeposited + totalCollected - totalSpent - totalSettled;
+    const totalHeldBalance = Math.abs(rawTotalHeld) < 0.0005 ? 0 : rawTotalHeld;
+
+    const totalUncollectedExpense = txs
+      .filter((t) => t.type === 'expense' && !t.isCollected)
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+    let activePartiesCount = 0;
+    let settledPartiesCount = 0;
+    parties.forEach((p) => {
+      const summary = getAmanatPartySummary(p.id);
+      if (Math.abs(summary.heldBalance) <= 0.0005) {
+        settledPartiesCount += 1;
+      } else {
+        activePartiesCount += 1;
+      }
+    });
+
+    return {
+      totalDeposited,
+      totalSpent,
+      totalCollected,
+      totalSettled,
+      totalHeldBalance,
+      totalUncollectedExpense,
+      activePartiesCount,
+      settledPartiesCount,
+      totalPartiesCount: parties.length,
+      transactionsCount: txs.length,
+    };
+  }, [data.amanatParties, data.amanatTransactions, getAmanatPartySummary]);
+
+  const addAmanatParty = (party: Omit<AmanatParty, 'id' | 'createdAt'>): AmanatParty => {
+    const newParty: AmanatParty = {
+      ...party,
+      id: `amp-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    setData((prev) => ({
+      ...prev,
+      amanatParties: [...(prev.amanatParties || []), newParty],
+    }));
+    return newParty;
+  };
+
+  const updateAmanatParty = (id: string, updates: Partial<AmanatParty>) => {
+    setData((prev) => ({
+      ...prev,
+      amanatParties: (prev.amanatParties || []).map((p) => (p.id === id ? { ...p, ...updates } : p)),
+      amanatTransactions: updates.name
+        ? (prev.amanatTransactions || []).map((t) =>
+            t.partyId === id ? { ...t, partyName: updates.name! } : t
+          )
+        : prev.amanatTransactions,
+    }));
+  };
+
+  const deleteAmanatParty = (id: string) => {
+    setData((prev) => ({
+      ...prev,
+      amanatParties: (prev.amanatParties || []).filter((p) => p.id !== id),
+      amanatTransactions: (prev.amanatTransactions || []).filter((t) => t.partyId !== id),
+    }));
+  };
+
+  const addAmanatTransaction = (
+    tx: Omit<AmanatTransaction, 'id' | 'createdAt' | 'currency'>
+  ): AmanatTransaction => {
+    const autoVoucher = tx.voucherNo && tx.voucherNo.trim() ? tx.voucherNo.trim() : getNextVoucherNo();
+    const newTx: AmanatTransaction = {
+      ...tx,
+      voucherNo: autoVoucher,
+      id: `amt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      currency: 'KWD',
+      createdAt: new Date().toISOString(),
+    };
+    const linkedIds = new Set(tx.type === 'collection' ? tx.linkedExpenseIds || [] : []);
+    setData((prev) => {
+      const updatedExisting = (prev.amanatTransactions || []).map((item) => {
+        if (linkedIds.size > 0 && linkedIds.has(item.id) && item.type === 'expense') {
+          return { ...item, isCollected: true };
+        }
+        return item;
+      });
+      return {
+        ...prev,
+        amanatTransactions: [newTx, ...updatedExisting],
+      };
+    });
+    return newTx;
+  };
+
+  const updateAmanatTransaction = (id: string, updates: Partial<AmanatTransaction>) => {
+    setData((prev) => ({
+      ...prev,
+      amanatTransactions: (prev.amanatTransactions || []).map((t) =>
+        t.id === id ? { ...t, ...updates } : t
+      ),
+    }));
+  };
+
+  const deleteAmanatTransaction = (id: string) => {
+    setData((prev) => {
+      const existing = prev.amanatTransactions || [];
+      const target = existing.find((t) => t.id === id);
+      const remaining = existing.filter((t) => t.id !== id);
+
+      if (target && target.type === 'collection' && target.linkedExpenseIds?.length) {
+        const stillLinked = new Set<string>();
+        remaining.forEach((t) => {
+          if (t.type === 'collection' && t.linkedExpenseIds) {
+            t.linkedExpenseIds.forEach((eid) => stillLinked.add(eid));
+          }
+        });
+        const freed = new Set(target.linkedExpenseIds.filter((eid) => !stillLinked.has(eid)));
+        return {
+          ...prev,
+          amanatTransactions: remaining.map((t) =>
+            freed.has(t.id) && t.type === 'expense' ? { ...t, isCollected: false } : t
+          ),
+        };
+      }
+
+      return {
+        ...prev,
+        amanatTransactions: remaining,
+      };
+    });
+  };
+
   const restoreAllData = (newData: AppData) => {
     const validated = validateAndSanitizeAppData(newData);
     if (!validated) return;
@@ -2216,6 +2441,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         addBdReceivableTransaction,
         updateBdReceivableTransaction,
         deleteBdReceivableTransaction,
+        getAmanatTotals,
+        getAmanatPartySummary,
+        addAmanatParty,
+        updateAmanatParty,
+        deleteAmanatParty,
+        addAmanatTransaction,
+        updateAmanatTransaction,
+        deleteAmanatTransaction,
         restoreAllData,
         resetToDemoData,
         isUniversalSearchOpen,

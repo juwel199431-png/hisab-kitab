@@ -933,6 +933,403 @@ export function drawDailyCashSlipCanvas(data: OfficeCashSlipImageData): HTMLCanv
   return canvas;
 }
 
+export interface AmanatSlipImageData {
+  lang: 'bn' | 'en';
+  partyName: string;
+  partyPhone?: string;
+  printedDate: string;
+  totalDeposited: number;
+  totalSpent: number;
+  totalCollected: number;
+  totalSettled: number;
+  heldBalance: number;
+  entries: Array<{
+    date: string;
+    type: 'deposit' | 'expense' | 'collection' | 'settlement';
+    note?: string;
+    voucherNo?: string;
+    amount: number;
+    isCollected?: boolean;
+  }>;
+}
+
+/**
+ * Pure HTML5 2D Canvas Generator for Kuwait Amanat / Client Held Deposit Statement Slip.
+ * Generates a sharp 2x Retina PNG image suitable for copying directly into WhatsApp.
+ */
+export function drawAmanatSlipCanvas(data: AmanatSlipImageData): HTMLCanvasElement {
+  const scale = 2;
+  const width = 640;
+  const padX = 28;
+  const innerX = padX + 22;
+  const innerW = width - innerX * 2;
+
+  const visibleEntries = data.entries.slice(0, 14);
+  const rowH = 42;
+  const headerBannerH = 104;
+  const partyCardH = 62;
+  const summaryGridH = 128;
+  const tableHeaderH = 34;
+  const tableContentH =
+    visibleEntries.length === 0 ? 56 : tableHeaderH + visibleEntries.length * rowH;
+  const sigFooterH = 98;
+  const height =
+    20 +
+    headerBannerH +
+    14 +
+    partyCardH +
+    14 +
+    summaryGridH +
+    28 +
+    tableContentH +
+    22 +
+    sigFooterH +
+    24;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.scale(scale, scale);
+
+  // Canvas background
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, width, height);
+
+  const cardX = padX;
+  const cardY = 20;
+  const cardW = width - padX * 2;
+  const cardH = height - 40;
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  drawRoundRect(ctx, cardX, cardY, cardW, cardH, 16);
+  ctx.fill();
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  drawRoundRect(ctx, cardX, cardY, cardW, cardH, 16);
+  ctx.stroke();
+
+  // Top Header Banner
+  ctx.save();
+  ctx.beginPath();
+  drawRoundRect(ctx, cardX, cardY, cardW, headerBannerH, 16);
+  ctx.clip();
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(cardX, cardY, cardW, headerBannerH);
+  ctx.restore();
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(cardX, cardY + headerBannerH - 16, cardW, 16);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 18px "Hind Siliguri", "Plus Jakarta Sans", "Segoe UI", sans-serif';
+  ctx.fillText(
+    data.lang === 'bn' ? 'হিসাব কিতাব • কুয়েত আমানত হিসাব বিবরণী' : 'Hisab Kitab • Kuwait Amanat Statement',
+    innerX,
+    cardY + 38
+  );
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '500 11.5px "Hind Siliguri", "Segoe UI", sans-serif';
+  ctx.fillText(
+    data.lang === 'bn'
+      ? 'জমা, খরচ, কালেকশন ও চূড়ান্ত হিসাব স্লিপ (KWD)'
+      : 'Held Deposit, Expense, Collection & Settlement Slip (KWD)',
+    innerX,
+    cardY + 58
+  );
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 11px "JetBrains Mono", monospace';
+  ctx.fillText(`Printed: ${data.printedDate}`, innerX, cardY + 84);
+
+  // Status Badge top-right
+  const isSettled = Math.abs(data.heldBalance) <= 0.0005;
+  const isOverspent = data.heldBalance < -0.0005;
+  const badgeBg = isSettled ? '#10b981' : isOverspent ? '#e11d48' : '#0284c7';
+  const badgeLabel = isSettled
+    ? data.lang === 'bn' ? '✓ হিসাব বরাবর (0)' : '✓ SETTLED'
+    : isOverspent
+    ? data.lang === 'bn' ? 'অতিরিক্ত খরচ' : 'OVER-SPENT'
+    : data.lang === 'bn' ? 'হাতে জমা আছে' : 'HELD BALANCE';
+
+  ctx.fillStyle = badgeBg;
+  ctx.beginPath();
+  drawRoundRect(ctx, width - innerX - 134, cardY + 26, 134, 28, 14);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 11px "Hind Siliguri", "Segoe UI", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(badgeLabel, width - innerX - 67, cardY + 44);
+  ctx.textAlign = 'left';
+
+  // Party Info Card
+  let curY = cardY + headerBannerH + 14;
+  ctx.fillStyle = '#f8fafc';
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, curY, innerW, partyCardH, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, curY, innerW, partyCardH, 12);
+  ctx.stroke();
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '600 10.5px "Hind Siliguri", "Segoe UI", sans-serif';
+  ctx.fillText(data.lang === 'bn' ? 'আমানতকারীর নাম (Party)' : 'CLIENT / PARTY', innerX + 14, curY + 22);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '700 16px "Hind Siliguri", "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(fitTextWithEllipsis(ctx, data.partyName, innerW - 180), innerX + 14, curY + 45);
+
+  if (data.partyPhone) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 12px "JetBrains Mono", monospace';
+    ctx.fillText(data.partyPhone, innerX + innerW - 14, curY + 43);
+    ctx.textAlign = 'left';
+  }
+
+  // Summary Grid Card (4 mini metrics + prominent Remaining Held Balance bar)
+  curY += partyCardH + 14;
+  const sumY = curY;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, sumY, innerW, summaryGridH, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, sumY, innerW, summaryGridH, 12);
+  ctx.stroke();
+
+  const colW = innerW / 4;
+  const metrics = [
+    {
+      label: data.lang === 'bn' ? 'মোট জমা (+)' : 'Deposited (+)',
+      val: `+${data.totalDeposited.toFixed(3)}`,
+      color: '#047857',
+    },
+    {
+      label: data.lang === 'bn' ? 'মোট খরচ (-)' : 'Spent (-)',
+      val: `-${data.totalSpent.toFixed(3)}`,
+      color: '#be123c',
+    },
+    {
+      label: data.lang === 'bn' ? 'কালেকশন (+)' : 'Collected (+)',
+      val: `+${data.totalCollected.toFixed(3)}`,
+      color: '#0369a1',
+    },
+    {
+      label: data.lang === 'bn' ? 'ফেরত/বুঝিয়ে (-)' : 'Handed Back (-)',
+      val: `-${data.totalSettled.toFixed(3)}`,
+      color: '#6d28d9',
+    },
+  ];
+
+  metrics.forEach((m, idx) => {
+    const cx = innerX + colW * idx + colW / 2;
+    if (idx > 0) {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.beginPath();
+      ctx.moveTo(innerX + colW * idx, sumY + 10);
+      ctx.lineTo(innerX + colW * idx, sumY + 62);
+      ctx.stroke();
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 10.5px "Hind Siliguri", sans-serif';
+    ctx.fillText(m.label, cx, sumY + 26);
+    ctx.fillStyle = m.color;
+    ctx.font = '700 13px "JetBrains Mono", monospace';
+    ctx.fillText(`${m.val} KD`, cx, sumY + 48);
+  });
+  ctx.textAlign = 'left';
+
+  // Bottom bar inside summary box: Current Held Balance
+  const balBarY = sumY + 72;
+  ctx.save();
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, sumY, innerW, summaryGridH, 12);
+  ctx.clip();
+  ctx.fillStyle = isSettled ? '#ecfdf5' : isOverspent ? '#fff1f2' : '#eef2ff';
+  ctx.fillRect(innerX, balBarY, innerW, summaryGridH - 72);
+  ctx.restore();
+
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.moveTo(innerX, balBarY);
+  ctx.lineTo(innerX + innerW, balBarY);
+  ctx.stroke();
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 12.5px "Hind Siliguri", sans-serif';
+  ctx.fillText(
+    isOverspent
+      ? data.lang === 'bn'
+        ? 'অতিরিক্ত খরচ (ব্যক্তির কাছ থেকে পাওনা):'
+        : 'Over-spent (Receivable from Client):'
+      : data.lang === 'bn'
+      ? 'বর্তমান হাতে অবশিষ্ট জমা (Remaining Held):'
+      : 'Current Held Balance:',
+    innerX + 14,
+    balBarY + 33
+  );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = isSettled ? '#047857' : isOverspent ? '#be123c' : '#4338ca';
+  ctx.font = '800 18px "JetBrains Mono", monospace';
+  ctx.fillText(`${data.heldBalance.toFixed(3)} KD`, innerX + innerW - 14, balBarY + 35);
+  ctx.textAlign = 'left';
+
+  // Ledger Section Label
+  curY = sumY + summaryGridH + 22;
+  ctx.fillStyle = '#334155';
+  ctx.font = '700 12px "Hind Siliguri", sans-serif';
+  ctx.fillText(
+    data.lang === 'bn'
+      ? `লেনদেনের বিবরণ (সর্বশেষ ${visibleEntries.length}টি এন্ট্রি):`
+      : `Transaction Statement (Latest ${visibleEntries.length}):`,
+    innerX,
+    curY
+  );
+
+  // Ledger Table
+  curY += 8;
+  const tblY = curY;
+
+  ctx.save();
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, tblY, innerW, tableContentH, 10);
+  ctx.clip();
+
+  if (visibleEntries.length === 0) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(innerX, tblY, innerW, 56);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '500 12px "Hind Siliguri", sans-serif';
+    ctx.fillText(data.lang === 'bn' ? 'কোনো লেনদেন নেই' : 'No entries recorded', width / 2, tblY + 34);
+    ctx.textAlign = 'left';
+  } else {
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillRect(innerX, tblY, innerW, tableHeaderH);
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 11px "Hind Siliguri", sans-serif';
+    ctx.fillText(data.lang === 'bn' ? 'তারিখ ও ধরন' : 'Date & Type', innerX + 12, tblY + 21);
+    ctx.fillText(data.lang === 'bn' ? 'বিবরণ / নোট' : 'Note', innerX + 188, tblY + 21);
+    ctx.textAlign = 'right';
+    ctx.fillText(data.lang === 'bn' ? 'পরিমাণ (KWD)' : 'Amount', innerX + innerW - 12, tblY + 21);
+    ctx.textAlign = 'left';
+
+    let rY = tblY + tableHeaderH;
+    visibleEntries.forEach((entry) => {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(innerX, rY);
+      ctx.lineTo(innerX + innerW, rY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(innerX, rY + 0.5, innerW, rowH - 0.5);
+
+      const typeMap: Record<
+        AmanatSlipImageData['entries'][number]['type'],
+        { labelBn: string; labelEn: string; color: string; sign: string }
+      > = {
+        deposit: { labelBn: 'জমা গ্রহণ', labelEn: 'Deposit', color: '#047857', sign: '+' },
+        expense: { labelBn: 'জমা থেকে খরচ', labelEn: 'Expense', color: '#be123c', sign: '-' },
+        collection: { labelBn: 'খরচ কালেকশন', labelEn: 'Collected', color: '#0369a1', sign: '+' },
+        settlement: { labelBn: 'টাকা বুঝিয়ে দেয়া', labelEn: 'Handed Back', color: '#6d28d9', sign: '-' },
+      };
+      const meta = typeMap[entry.type];
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.fillText(entry.date, innerX + 12, rY + 17);
+
+      ctx.fillStyle = meta.color;
+      ctx.font = '700 11px "Hind Siliguri", sans-serif';
+      const subTag =
+        entry.type === 'expense' && entry.isCollected
+          ? `${data.lang === 'bn' ? meta.labelBn : meta.labelEn} (✓)`
+          : data.lang === 'bn'
+          ? meta.labelBn
+          : meta.labelEn;
+      ctx.fillText(subTag, innerX + 12, rY + 33);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = '500 11.5px "Hind Siliguri", "Plus Jakarta Sans", sans-serif';
+      const noteDisplay = entry.note?.trim() || (entry.voucherNo ? `#${entry.voucherNo}` : '-');
+      ctx.fillText(fitTextWithEllipsis(ctx, noteDisplay, innerW - 315), innerX + 188, rY + 25);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = meta.color;
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillText(`${meta.sign}${entry.amount.toFixed(3)} KD`, innerX + innerW - 12, rY + 25);
+      ctx.textAlign = 'left';
+
+      rY += rowH;
+    });
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  drawRoundRect(ctx, innerX, tblY, innerW, tableContentH, 10);
+  ctx.stroke();
+
+  // Signature Footer
+  const sigTopY = tblY + tableContentH + 22;
+  ctx.save();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(innerX, sigTopY);
+  ctx.lineTo(width - innerX, sigTopY);
+  ctx.stroke();
+  ctx.restore();
+
+  const sigLineY = sigTopY + 48;
+  const sigGap = 24;
+  const sigW = (innerW - sigGap) / 2;
+
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(innerX, sigLineY);
+  ctx.lineTo(innerX + sigW, sigLineY);
+  ctx.moveTo(innerX + sigW + sigGap, sigLineY);
+  ctx.lineTo(innerX + innerW, sigLineY);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#475569';
+  ctx.font = '500 11px "Hind Siliguri", "Noto Sans Bengali", sans-serif';
+  ctx.fillText(
+    data.lang === 'bn' ? 'আমানত গ্রহীতা (Custodian Sign)' : 'Custodian Signature',
+    innerX + sigW / 2,
+    sigLineY + 18
+  );
+  ctx.fillText(
+    data.lang === 'bn' ? 'আমানতকারীর স্বাক্ষর (Client Sign)' : 'Client Signature',
+    innerX + sigW + sigGap + sigW / 2,
+    sigLineY + 18
+  );
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
 /**
  * Convert HTML Canvas to PNG Blob.
  */

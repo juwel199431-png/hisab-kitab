@@ -12,6 +12,8 @@ import {
   OfficeCashEntry,
   BdReceivableBorrower,
   BdReceivableTransaction,
+  AmanatParty,
+  AmanatTransaction,
 } from '../types/finance';
 
 export const DEFAULT_BANKS: BankAccount[] = [
@@ -110,6 +112,8 @@ export const DEFAULT_KUWAIT_PAYABLE_TRANSACTIONS: KuwaitPayableTransaction[] = [
 export const DEFAULT_OFFICE_CASH_ENTRIES: OfficeCashEntry[] = [];
 export const DEFAULT_BD_RECEIVABLE_BORROWERS: BdReceivableBorrower[] = [];
 export const DEFAULT_BD_RECEIVABLE_TRANSACTIONS: BdReceivableTransaction[] = [];
+export const DEFAULT_AMANAT_PARTIES: AmanatParty[] = [];
+export const DEFAULT_AMANAT_TRANSACTIONS: AmanatTransaction[] = [];
 
 export const DEFAULT_CATEGORIES: Category[] = [
   // Bangladesh Bank Income Categories
@@ -168,6 +172,8 @@ export const INITIAL_APP_DATA: AppData = {
   officeCashEntries: DEFAULT_OFFICE_CASH_ENTRIES,
   bdReceivableBorrowers: DEFAULT_BD_RECEIVABLE_BORROWERS,
   bdReceivableTransactions: DEFAULT_BD_RECEIVABLE_TRANSACTIONS,
+  amanatParties: DEFAULT_AMANAT_PARTIES,
+  amanatTransactions: DEFAULT_AMANAT_TRANSACTIONS,
   categories: DEFAULT_CATEGORIES,
   bossDeposits: [],
   transactions: [

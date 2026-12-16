@@ -14,6 +14,7 @@ import { BossSalaryView } from './components/BossSalary/BossSalaryView';
 import { EmdadBhaiView } from './components/EmdadBhai/EmdadBhaiView';
 import { OfficeCashView } from './components/OfficeCash/OfficeCashView';
 import { KuwaitExtraIncomeView } from './components/KuwaitExtraIncome/KuwaitExtraIncomeView';
+import { KuwaitAmanatView } from './components/Amanat/KuwaitAmanatView';
 import { SavingsPortfolioView } from './components/SavingsPortfolio/SavingsPortfolioView';
 import { ReportsView } from './components/Reports/ReportsView';
 import { QuickAddModal } from './components/QuickAddModal';
@@ -160,6 +161,7 @@ const MainAppContent: React.FC = () => {
         {activeSection === 'office-cash' && <OfficeCashView />}
         {activeSection === 'kuwait-personal' && <KuwaitPersonalView />}
         {activeSection === 'kuwait-extra-income' && <KuwaitPersonalView initialTab="extra-income" />}
+        {activeSection === 'kuwait-amanat' && <KuwaitAmanatView />}
         {activeSection === 'savings-portfolio' && <SavingsPortfolioView />}
         {activeSection === 'reports' && <ReportsView />}
       </main>

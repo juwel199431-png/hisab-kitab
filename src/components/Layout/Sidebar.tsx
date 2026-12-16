@@ -13,6 +13,7 @@ import {
   Search,
   X,
   ChevronRight,
+  ShieldCheck,
 } from 'lucide-react';
 import { AccountSection } from '../../types/finance';
 
@@ -80,6 +81,15 @@ export const NAV_SECTION_ITEMS: NavSectionItem[] = [
     iconColor: 'text-rose-600 dark:text-rose-400',
     iconTintBg: 'bg-rose-500/10 dark:bg-rose-400/15',
     activeGlow: 'from-rose-500 to-pink-600 shadow-rose-500/30',
+  },
+  {
+    id: 'kuwait-amanat',
+    labelBn: 'কুয়েত আমানত (জমা-খরচ)',
+    labelEn: 'Kuwait Amanat Funds',
+    icon: ShieldCheck,
+    iconColor: 'text-sky-600 dark:text-sky-400',
+    iconTintBg: 'bg-sky-500/10 dark:bg-sky-400/15',
+    activeGlow: 'from-sky-500 to-indigo-600 shadow-sky-500/30',
   },
   {
     id: 'savings-portfolio',

@@ -9,6 +9,8 @@ import {
   DEFAULT_OFFICE_CASH_ENTRIES,
   DEFAULT_BD_RECEIVABLE_BORROWERS,
   DEFAULT_BD_RECEIVABLE_TRANSACTIONS,
+  DEFAULT_AMANAT_PARTIES,
+  DEFAULT_AMANAT_TRANSACTIONS,
 } from './initialData';
 import {
   EncryptedBackupEnvelope,
@@ -149,6 +151,17 @@ export function validateAndSanitizeAppData(raw: unknown): AppData | null {
             amount: safeFiniteNumber(t.amount, 0),
           }))
       : DEFAULT_BD_RECEIVABLE_TRANSACTIONS,
+    amanatParties: Array.isArray(candidate.amanatParties)
+      ? candidate.amanatParties.filter((p) => p && typeof p === 'object' && typeof p.id === 'string')
+      : DEFAULT_AMANAT_PARTIES,
+    amanatTransactions: Array.isArray(candidate.amanatTransactions)
+      ? candidate.amanatTransactions
+          .filter((t) => t && typeof t === 'object' && typeof t.id === 'string')
+          .map((t) => ({
+            ...t,
+            amount: safeFiniteNumber(t.amount, 0),
+          }))
+      : DEFAULT_AMANAT_TRANSACTIONS,
   };
 }
 
@@ -508,6 +521,16 @@ export function mergeAppData(cloudData: AppData, localData: AppData): AppData {
     bdReceivableTransactions: mergeById(
       cloudData.bdReceivableTransactions || [],
       localData.bdReceivableTransactions || []
+    ).sort(
+      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+    ),
+    amanatParties: mergeById(
+      cloudData.amanatParties || [],
+      localData.amanatParties || []
+    ),
+    amanatTransactions: mergeById(
+      cloudData.amanatTransactions || [],
+      localData.amanatTransactions || []
     ).sort(
       (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
     ),

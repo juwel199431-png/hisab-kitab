@@ -6,6 +6,7 @@ export type AccountSection =
   | 'emdad-expense'
   | 'office-cash'
   | 'kuwait-extra-income'
+  | 'kuwait-amanat'
   | 'savings-portfolio'
   | 'reports';
 
@@ -204,6 +205,35 @@ export interface BdReceivableTransaction {
   createdAt: string;
 }
 
+// Kuwait Amanat / Held Deposit Fund - Party Account (যিনি আমার কাছে দিনার জমা রেখেছেন)
+export interface AmanatParty {
+  id: string;
+  name: string;
+  phone?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+export type AmanatTransactionType = 'deposit' | 'expense' | 'collection' | 'settlement';
+
+// Kuwait Amanat / Held Deposit Fund - Transactions
+// 'deposit' (+) = টাকা জমা গ্রহণ | 'expense' (-) = জমা টাকা থেকে খরচ
+// 'collection' (+) = খরচ কালেকশন করে তহবিল বরাবর করা | 'settlement' (-) = বাকি টাকা উক্ত ব্যক্তিকে বুঝিয়ে দেওয়া
+export interface AmanatTransaction {
+  id: string;
+  partyId: string;
+  partyName: string;
+  type: AmanatTransactionType;
+  amount: number;
+  currency: 'KWD';
+  date: string; // YYYY-MM-DD
+  voucherNo?: string;
+  note?: string;
+  isCollected?: boolean; // For 'expense' entries: marks whether this expense was later collected/replenished
+  linkedExpenseIds?: string[]; // For 'collection' entries: references expense IDs covered by this collection
+  createdAt: string;
+}
+
 export interface AppData {
   version: number;
   lastUpdated: string;
@@ -219,6 +249,8 @@ export interface AppData {
   kuwaitPayableLenders?: KuwaitPayableLender[]; // Personal Payable Lenders (ব্যক্তিগত দেনা অ্যাকাউন্ট)
   kuwaitPayableTransactions?: KuwaitPayableTransaction[]; // Personal Payable Transactions (ধার নেওয়া ও পরিশোধ)
   officeCashEntries?: OfficeCashEntry[]; // Office / Accounts Daily Cash Handover & Expense Ledger (KWD)
+  amanatParties?: AmanatParty[]; // Kuwait Client Amanat / Held Deposit Fund Parties (KWD)
+  amanatTransactions?: AmanatTransaction[]; // Kuwait Client Amanat Deposits, Expenses, Collections & Settlements (KWD)
   categories: Category[];
   transactions: Transaction[];
   bossDeposits: BossSalaryDeposit[];

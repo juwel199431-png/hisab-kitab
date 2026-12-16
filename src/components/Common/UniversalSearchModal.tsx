@@ -12,6 +12,7 @@ import {
   Layers,
   ArrowRightLeft,
   Banknote,
+  ShieldCheck,
 } from 'lucide-react';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDate } from '../../utils/formatters';
@@ -288,6 +289,68 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
           type: oce.type === 'expense' ? 'expense' : 'income',
           icon: Banknote,
           badgeColor: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+        });
+      }
+    });
+
+    // 8. Kuwait Amanat Parties & Transactions search
+    (data.amanatParties || []).forEach((party) => {
+      if (
+        party.name.toLowerCase().includes(q) ||
+        party.phone?.toLowerCase().includes(q) ||
+        party.notes?.toLowerCase().includes(q)
+      ) {
+        list.push({
+          id: `amp-${party.id}`,
+          section: 'kuwait-amanat',
+          sectionLabelBn: 'কুয়েত আমানত',
+          sectionLabelEn: 'Kuwait Amanat',
+          title: party.name,
+          subtitle: `${lang === 'bn' ? 'আমানতকারী' : 'Client Fund'} ${party.phone ? `(${party.phone})` : ''}`.trim(),
+          icon: ShieldCheck,
+          badgeColor: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+        });
+      }
+    });
+
+    (data.amanatTransactions || []).forEach((tx) => {
+      if (
+        tx.partyName.toLowerCase().includes(q) ||
+        tx.note?.toLowerCase().includes(q) ||
+        tx.voucherNo?.toLowerCase().includes(q) ||
+        String(tx.amount).includes(q) ||
+        tx.date.includes(q)
+      ) {
+        const labelBn =
+          tx.type === 'deposit'
+            ? 'আমানত জমা (+)'
+            : tx.type === 'expense'
+            ? 'আমানত খরচ (-)'
+            : tx.type === 'collection'
+            ? 'খরচ কালেকশন (+)'
+            : 'বাকি বুঝিয়ে দেওয়া (-)';
+        const labelEn =
+          tx.type === 'deposit'
+            ? 'Amanat Deposit (+)'
+            : tx.type === 'expense'
+            ? 'Amanat Expense (-)'
+            : tx.type === 'collection'
+            ? 'Amanat Collection (+)'
+            : 'Amanat Settlement (-)';
+
+        list.push({
+          id: `amt-${tx.id}`,
+          section: 'kuwait-amanat',
+          sectionLabelBn: 'কুয়েত আমানত',
+          sectionLabelEn: 'Kuwait Amanat',
+          title: `${lang === 'bn' ? labelBn : labelEn}: ${tx.partyName}`,
+          subtitle: `${tx.note || ''} ${tx.voucherNo ? `(ভাউচার: ${tx.voucherNo})` : ''}`.trim(),
+          amount: tx.amount,
+          currency: 'KWD',
+          date: tx.date,
+          type: tx.type === 'deposit' || tx.type === 'collection' ? 'income' : 'expense',
+          icon: ShieldCheck,
+          badgeColor: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
         });
       }
     });

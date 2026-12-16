@@ -134,6 +134,30 @@ export function exportMasterFinancialReport(data: AppData, lang: 'bn' | 'en' = '
     ]);
   });
 
+  // 6. Kuwait Amanat (Held Client Funds)
+  (data.amanatTransactions || []).forEach((tx) => {
+    const typeLabel =
+      tx.type === 'deposit'
+        ? lang === 'bn' ? 'আমানত জমা (+)' : 'Amanat Deposit (+)'
+        : tx.type === 'expense'
+        ? lang === 'bn' ? 'আমানত থেকে খরচ (-)' : 'Amanat Expense (-)'
+        : tx.type === 'collection'
+        ? lang === 'bn' ? 'খরচ কালেকশন (+)' : 'Expense Collection (+)'
+        : lang === 'bn' ? 'বাকি বুঝিয়ে দেওয়া (-)' : 'Final Settlement (-)';
+    rows.push([
+      tx.date,
+      lang === 'bn' ? 'কুয়েত আমানত তহবিল' : 'Kuwait Amanat Fund',
+      typeLabel,
+      tx.amount,
+      'KWD',
+      lang === 'bn' ? 'আমানত হিসাব' : 'Amanat Ledger',
+      tx.partyName,
+      tx.voucherNo || '',
+      tx.type === 'expense' ? (tx.isCollected ? 'Collected' : 'Uncollected') : 'Completed',
+      tx.note || '',
+    ]);
+  });
+
   // Sort rows by date descending
   rows.sort((a, b) => String(b[0]).localeCompare(String(a[0])));
 
