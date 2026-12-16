@@ -7,6 +7,8 @@ import {
   DEFAULT_KUWAIT_PAYABLE_LENDERS,
   DEFAULT_KUWAIT_PAYABLE_TRANSACTIONS,
   DEFAULT_OFFICE_CASH_ENTRIES,
+  DEFAULT_BD_RECEIVABLE_BORROWERS,
+  DEFAULT_BD_RECEIVABLE_TRANSACTIONS,
 } from './initialData';
 import {
   EncryptedBackupEnvelope,
@@ -136,6 +138,17 @@ export function validateAndSanitizeAppData(raw: unknown): AppData | null {
               : undefined,
           }))
       : DEFAULT_OFFICE_CASH_ENTRIES,
+    bdReceivableBorrowers: Array.isArray(candidate.bdReceivableBorrowers)
+      ? candidate.bdReceivableBorrowers.filter((b) => b && typeof b === 'object' && typeof b.id === 'string')
+      : DEFAULT_BD_RECEIVABLE_BORROWERS,
+    bdReceivableTransactions: Array.isArray(candidate.bdReceivableTransactions)
+      ? candidate.bdReceivableTransactions
+          .filter((t) => t && typeof t === 'object' && typeof t.id === 'string')
+          .map((t) => ({
+            ...t,
+            amount: safeFiniteNumber(t.amount, 0),
+          }))
+      : DEFAULT_BD_RECEIVABLE_TRANSACTIONS,
   };
 }
 
@@ -488,6 +501,16 @@ export function mergeAppData(cloudData: AppData, localData: AppData): AppData {
     ).sort(
       (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
     ),
+    bdReceivableBorrowers: mergeById(
+      cloudData.bdReceivableBorrowers || [],
+      localData.bdReceivableBorrowers || []
+    ),
+    bdReceivableTransactions: mergeById(
+      cloudData.bdReceivableTransactions || [],
+      localData.bdReceivableTransactions || []
+    ).sort(
+      (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
+    ),
     categories: mergeById(cloudData.categories, localData.categories),
     transactions: mergeById(cloudData.transactions, localData.transactions).sort(
       (a, b) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime()
@@ -632,7 +655,11 @@ export function exportToCSV(filename: string, rows: (string | number)[][]): void
 /**
  * Calculates current balance for a Bangladesh Bank
  */
-export function calculateBankBalance(bank: BankAccount, transactions: AppData['transactions']): number {
+export function calculateBankBalance(
+  bank: BankAccount,
+  transactions: AppData['transactions'],
+  bdReceivableTransactions: AppData['bdReceivableTransactions'] = []
+): number {
   let balance = Number(bank.openingBalance) || 0;
 
   for (const tx of transactions) {
@@ -653,6 +680,16 @@ export function calculateBankBalance(bank: BankAccount, transactions: AppData['t
         // Incoming transfer to this bank from another bank
         balance += amount;
       }
+    }
+  }
+
+  for (const rtx of bdReceivableTransactions || []) {
+    if (rtx.bankId !== bank.id) continue;
+    const amount = Number(rtx.amount) || 0;
+    if (rtx.type === 'lend') {
+      balance -= amount;
+    } else if (rtx.type === 'collect') {
+      balance += amount;
     }
   }
 

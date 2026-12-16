@@ -179,6 +179,31 @@ export interface OfficeCashEntry {
   createdAt: string;
 }
 
+// BD Bank Receivable Loan - Borrower Account (বাংলাদেশের ব্যাংক থেকে যাকে টাকা লোন দেওয়া হয়েছে)
+export interface BdReceivableBorrower {
+  id: string;
+  name: string;
+  phone?: string;
+  dueDate?: string;
+  notes?: string;
+  createdAt: string;
+}
+
+// BD Bank Receivable Loan - Transactions (ব্যাংক থেকে লোন প্রদান '-' ও ব্যাংকে ফেরত '+' লেনদেন)
+export interface BdReceivableTransaction {
+  id: string;
+  borrowerId: string;
+  borrowerName: string;
+  bankId: string; // 'lend' হলে এই ব্যাংক থেকে বিয়োগ (-), 'collect' হলে এই ব্যাংকে যোগ (+)
+  type: 'lend' | 'collect';
+  amount: number;
+  currency: 'BDT';
+  date: string; // YYYY-MM-DD
+  voucherNo?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface AppData {
   version: number;
   lastUpdated: string;
@@ -186,6 +211,8 @@ export interface AppData {
   banks: BankAccount[];
   savingsAccounts: DpsInsuranceAccount[];
   loans: LoanRecord[];
+  bdReceivableBorrowers?: BdReceivableBorrower[];
+  bdReceivableTransactions?: BdReceivableTransaction[];
   kuwaitLoans?: KuwaitPersonalLoan[]; // Legacy Personal Receivable Loans
   kuwaitReceivableBorrowers?: KuwaitReceivableBorrower[]; // Personal Receivable Borrowers (ব্যক্তিগত পাওনা অ্যাকাউন্ট)
   kuwaitReceivableTransactions?: KuwaitReceivableTransaction[]; // Personal Receivable Transactions (ধার দেওয়া ও আদায়)
@@ -199,7 +226,7 @@ export interface AppData {
 
 export interface SmartAlert {
   id: string;
-  type: 'receivable_loan' | 'payable_loan' | 'savings_installment' | 'emdad_unpaid';
+  type: 'receivable_loan' | 'bd_receivable_loan' | 'payable_loan' | 'savings_installment' | 'emdad_unpaid';
   titleBn: string;
   titleEn: string;
   descriptionBn: string;
@@ -210,4 +237,5 @@ export interface SmartAlert {
   isOverdue: boolean;
   actionSection: AccountSection;
 }
+
 

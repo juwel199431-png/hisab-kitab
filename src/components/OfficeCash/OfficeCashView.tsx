@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useFinance } from '../../context/FinanceContext';
 import {
   Banknote,
@@ -26,7 +26,15 @@ import { OfficeCashEntry, OfficeCashLineItem } from '../../types/finance';
 import { formatCurrency, formatDate, formatMonth } from '../../utils/formatters';
 import { exportToCSV } from '../../utils/storage';
 import { WhatsAppImageShareModal } from '../Common/WhatsAppImageShareModal';
-import { VoucherData, getWhatsAppUrl } from '../../utils/voucherImageGenerator';
+import {
+  VoucherData,
+  drawDailyCashSlipCanvas,
+  canvasToBlob,
+  canvasToDataURL,
+  copyBlobToClipboard,
+  copyImagePromiseToClipboard,
+  downloadBlobAsImage,
+} from '../../utils/voucherImageGenerator';
 
 type FilterMode = 'day' | 'month' | 'all';
 type EntryFilterTab = 'all' | 'cash_in' | 'expense';
@@ -79,6 +87,10 @@ export const OfficeCashView: React.FC = () => {
   const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
   const [isSlipOpen, setIsSlipOpen] = useState(false);
   const [isSlipCopied, setIsSlipCopied] = useState(false);
+  const [slipImageBlob, setSlipImageBlob] = useState<Blob | null>(null);
+  const [slipImageDataUrl, setSlipImageDataUrl] = useState<string | null>(null);
+  const [slipCopyStatus, setSlipCopyStatus] = useState<string | null>(null);
+  const [slipCopyIsWarning, setSlipCopyIsWarning] = useState(false);
   const [editingEntry, setEditingEntry] = useState<OfficeCashEntry | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OfficeCashEntry | null>(null);
   const [shareVoucher, setShareVoucher] = useState<VoucherData | null>(null);
@@ -526,93 +538,151 @@ export const OfficeCashView: React.FC = () => {
     setDeleteTarget(null);
   };
 
-  const buildSlipSummaryText = () => {
-    const depositLines = slipDepositItems
-      .map((p) => `• ${p.name}: +${p.cashIn.toFixed(3)} KD`)
-      .join('\n');
+  const buildSlipImageData = () => ({
+    lang,
+    periodLabel: periodDisplayLabel,
+    printedDate: new Date().toLocaleDateString('en-GB'),
+    showOpening: filterMode !== 'all',
+    openingBalance: periodSummary.openingBalance,
+    totalCashIn: periodSummary.totalCashIn,
+    totalExpense: periodSummary.totalExpense,
+    closingBalance: periodSummary.closingBalance,
+    deposits: slipDepositItems.map((p) => ({ name: p.name, amount: p.cashIn })),
+    expenses: slipExpenseItems.map((p) => ({ name: p.name, amount: p.expense })),
+  });
 
-    const expenseLines = slipExpenseItems
-      .map((p) => `• ${p.name}: -${p.expense.toFixed(3)} KD`)
-      .join('\n');
-
-    if (lang === 'bn') {
-      return (
-        `*DAILY CASH HANDOVER SLIP*\n` +
-        `অফিস ডেইলি ক্যাশ (${periodDisplayLabel})\n\n` +
-        `• পূর্বের জের (Opening Cash): ${periodSummary.openingBalance.toFixed(3)} KD\n` +
-        `• ক্যাশ গ্রহণ (+): +${periodSummary.totalCashIn.toFixed(3)} KD\n` +
-        `• ক্যাশ খরচ (-): -${periodSummary.totalExpense.toFixed(3)} KD\n` +
-        `• হাতে ক্যাশ (Closing): *${periodSummary.closingBalance.toFixed(3)} KD*` +
-        (depositLines
-          ? `\n\n*জমা সমূহ (+${periodSummary.totalCashIn.toFixed(3)} KD):*\n${depositLines}`
-          : '') +
-        (expenseLines
-          ? `\n\n*খরচ সমূহ (-${periodSummary.totalExpense.toFixed(3)} KD):*\n${expenseLines}`
-          : '')
-      );
+  // Pre-render the Daily Cash Handover Slip PNG image & Blob as soon as the Slip modal opens
+  useEffect(() => {
+    if (!isSlipOpen) {
+      setSlipImageBlob(null);
+      setSlipImageDataUrl(null);
+      setIsSlipCopied(false);
+      setSlipCopyStatus(null);
+      setSlipCopyIsWarning(false);
+      return;
     }
 
-    return (
-      `*DAILY CASH HANDOVER SLIP*\n` +
-      `Period: ${periodDisplayLabel}\n\n` +
-      `• Opening Cash: ${periodSummary.openingBalance.toFixed(3)} KD\n` +
-      `• Cash Received (+): +${periodSummary.totalCashIn.toFixed(3)} KD\n` +
-      `• Cash Expenses (-): -${periodSummary.totalExpense.toFixed(3)} KD\n` +
-      `• Closing Cash in Hand: *${periodSummary.closingBalance.toFixed(3)} KD*` +
-      (depositLines
-        ? `\n\n*Cash Received (+${periodSummary.totalCashIn.toFixed(3)} KD):*\n${depositLines}`
-        : '') +
-      (expenseLines
-        ? `\n\n*Expenses (-${periodSummary.totalExpense.toFixed(3)} KD):*\n${expenseLines}`
-        : '')
-    );
-  };
+    let cancelled = false;
+    const renderCanvasToState = async () => {
+      try {
+        const canvas = drawDailyCashSlipCanvas(buildSlipImageData());
+        const dataUrl = canvasToDataURL(canvas);
+        if (!cancelled) {
+          setSlipImageDataUrl(dataUrl);
+        }
+        const blob = await canvasToBlob(canvas);
+        if (!cancelled) {
+          setSlipImageBlob(blob);
+        }
+      } catch (err) {
+        console.error('Failed to render slip image:', err);
+      }
+    };
 
-  const handleCopySlipSummary = async () => {
-    const text = buildSlipSummaryText();
+    const renderSlip = async () => {
+      // Render immediately so preview & copy button work right away
+      await renderCanvasToState();
+      // Then refresh once web fonts settle so Bengali typography is sharpest
+      try {
+        if (document.fonts && document.fonts.ready) {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise((resolve) => setTimeout(resolve, 600)),
+          ]);
+          if (!cancelled) {
+            await renderCanvasToState();
+          }
+        }
+      } catch {
+        // Ignore font wait failure
+      }
+    };
+
+    renderSlip();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isSlipOpen,
+    lang,
+    filterMode,
+    periodDisplayLabel,
+    periodSummary.openingBalance,
+    periodSummary.totalCashIn,
+    periodSummary.totalExpense,
+    periodSummary.closingBalance,
+    slipDepositItems,
+    slipExpenseItems,
+  ]);
+
+  const slipPngFileName = `daily-cash-slip-${(activeFilterValue || 'all').replace(/[^a-zA-Z0-9_-]/g, '')}.png`;
+
+  const handleCopySlipImage = async () => {
     let copied = false;
+    let resolvedBlob = slipImageBlob;
 
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-      try {
-        await navigator.clipboard.writeText(text);
-        copied = true;
-      } catch {
-        copied = false;
+    if (slipImageBlob) {
+      copied = await copyBlobToClipboard(slipImageBlob);
+    } else {
+      const generatePromise = (async () => {
+        const canvas = drawDailyCashSlipCanvas(buildSlipImageData());
+        const dataUrl = canvasToDataURL(canvas);
+        setSlipImageDataUrl(dataUrl);
+        const b = await canvasToBlob(canvas);
+        setSlipImageBlob(b);
+        resolvedBlob = b;
+        return b;
+      })();
+      copied = await copyImagePromiseToClipboard(generatePromise);
+      if (!resolvedBlob) {
+        try {
+          resolvedBlob = await generatePromise;
+        } catch {
+          // handled below
+        }
       }
-    }
-
-    if (!copied) {
-      const textarea = document.createElement('textarea');
-      textarea.value = text;
-      textarea.setAttribute('readonly', '');
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        copied = document.execCommand('copy');
-      } catch {
-        copied = false;
-      }
-      document.body.removeChild(textarea);
     }
 
     if (copied) {
       setIsSlipCopied(true);
-      setTimeout(() => setIsSlipCopied(false), 2500);
+      setSlipCopyIsWarning(false);
+      setSlipCopyStatus(
+        lang === 'bn'
+          ? '✓ স্লিপের ছবি কপি হয়েছে! এখন WhatsApp-এ গিয়ে Paste (Ctrl+V) করুন।'
+          : '✓ Slip image copied! Paste (Ctrl+V) into WhatsApp chat.'
+      );
+      setTimeout(() => setIsSlipCopied(false), 3000);
+    } else if (resolvedBlob) {
+      downloadBlobAsImage(resolvedBlob, slipPngFileName);
+      setSlipCopyIsWarning(true);
+      setSlipCopyStatus(
+        lang === 'bn'
+          ? 'ব্রাউজার বাটন থেকে ক্লিপবোর্ড ব্লক থাকায় ছবিটি ডাউনলোড হয়েছে — উপরের ছবির উপর Right-Click করে "Copy Image" দিন, অথবা ডাউনলোড করা ছবি পাঠান।'
+          : 'Browser blocked direct button copy; PNG downloaded. You can also right-click the slip image above and click "Copy image".'
+      );
+    } else {
+      setSlipCopyIsWarning(true);
+      setSlipCopyStatus(
+        lang === 'bn' ? 'স্লিপের ছবি তৈরি করা যায়নি।' : 'Failed to generate slip image.'
+      );
     }
   };
 
+  const handleDownloadSlipImage = async () => {
+    let blob = slipImageBlob;
+    if (!blob) {
+      const canvas = drawDailyCashSlipCanvas(buildSlipImageData());
+      blob = await canvasToBlob(canvas);
+      setSlipImageBlob(blob);
+      setSlipImageDataUrl(canvasToDataURL(canvas));
+    }
+    downloadBlobAsImage(blob, slipPngFileName);
+    setSlipCopyIsWarning(false);
+    setSlipCopyStatus(lang === 'bn' ? '✓ স্লিপের ছবি ডাউনলোড হয়েছে!' : '✓ Slip PNG downloaded!');
+  };
+
   const handleSendWhatsAppSummary = () => {
-    const msg = buildSlipSummaryText();
-    const url = getWhatsAppUrl(undefined, msg);
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    setIsSlipOpen(true);
   };
 
   const handleExportCSV = () => {
@@ -1840,8 +1910,32 @@ export const OfficeCashView: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto bg-slate-100/70 dark:bg-slate-950/60 text-xs">
-              <div className="bg-white text-slate-900 border border-slate-300 rounded-xl p-4 space-y-3 shadow-xs">
+            <div className="p-4 sm:p-5 overflow-y-auto bg-slate-100/70 dark:bg-slate-950/60 text-xs">
+              {/* Actual PNG Image Slip Preview on Screen (so copy/right-click always copies an IMAGE, never text) */}
+              <div className="print:hidden flex flex-col items-center gap-2">
+                {slipImageDataUrl ? (
+                  <img
+                    src={slipImageDataUrl}
+                    alt="Daily Cash Handover Slip"
+                    className="w-full h-auto rounded-xl shadow-md border border-slate-300 dark:border-slate-700 bg-white"
+                  />
+                ) : (
+                  <div className="w-full py-16 flex flex-col items-center justify-center gap-2 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-500">
+                    <div className="w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs font-medium">
+                      {lang === 'bn' ? 'স্লিপ ছবি তৈরি হচ্ছে...' : 'Generating slip image...'}
+                    </span>
+                  </div>
+                )}
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                  {lang === 'bn'
+                    ? 'নিচের "স্লিপ ছবি কপি করুন" বাটনে চাপুন অথবা ছবির উপর Right-Click করে Copy Image দিন'
+                    : 'Click "Copy Slip Image" below or right-click the image to copy directly as PNG'}
+                </p>
+              </div>
+
+              {/* Hidden HTML Slip only for crisp Vector Print */}
+              <div className="hidden print:block bg-white text-slate-900 border border-slate-300 rounded-xl p-4 space-y-3 shadow-xs">
                 <div className="text-center pb-3 border-b border-dashed border-slate-300">
                   <h4 className="text-sm font-black uppercase tracking-wider">DAILY CASH HANDOVER SLIP</h4>
                   <p className="text-[11px] text-slate-600 mt-0.5">
@@ -1940,10 +2034,22 @@ export const OfficeCashView: React.FC = () => {
               </div>
             </div>
 
-            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex items-center justify-between gap-2">
+            {slipCopyStatus && (
+              <div
+                className={`px-5 py-2 border-t text-[11px] font-semibold ${
+                  slipCopyIsWarning
+                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200/80 dark:border-amber-800/60 text-amber-900 dark:text-amber-200'
+                    : 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
+                }`}
+              >
+                {slipCopyStatus}
+              </div>
+            )}
+
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={handleCopySlipSummary}
+                onClick={handleCopySlipImage}
                 className={`px-4 py-2 text-xs font-bold text-white rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors ${
                   isSlipCopied
                     ? 'bg-indigo-600 hover:bg-indigo-700'
@@ -1953,16 +2059,25 @@ export const OfficeCashView: React.FC = () => {
                 {isSlipCopied ? (
                   <>
                     <Check className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'কপি হয়েছে!' : 'Copied!'}</span>
+                    <span>{lang === 'bn' ? 'ছবি কপি হয়েছে!' : 'Image Copied!'}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5" />
-                    <span>{lang === 'bn' ? 'স্লিপ কপি করুন' : 'Copy Summary'}</span>
+                    <span>{lang === 'bn' ? 'স্লিপ ছবি কপি করুন' : 'Copy Slip Image'}</span>
                   </>
                 )}
               </button>
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadSlipImage}
+                  className="px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg flex items-center gap-1 cursor-pointer"
+                  title={lang === 'bn' ? 'স্লিপের ছবি (PNG) ডাউনলোড করুন' : 'Download Slip PNG'}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>PNG</span>
+                </button>
                 <button
                   type="button"
                   onClick={handlePrint}

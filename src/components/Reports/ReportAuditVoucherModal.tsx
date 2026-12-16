@@ -33,7 +33,7 @@ import { WhatsAppImageShareModal } from '../Common/WhatsAppImageShareModal';
 
 export interface AuditReportRow {
   id: string;
-  sourceType: 'transaction' | 'boss-deposit' | 'kuwait-loan' | 'kuwait-payable' | 'kuwait-receivable';
+  sourceType: 'transaction' | 'boss-deposit' | 'kuwait-loan' | 'kuwait-payable' | 'kuwait-receivable' | 'bd-receivable';
   date: string;
   section: string;
   sectionNameBn: string;
@@ -170,6 +170,8 @@ export const ReportAuditVoucherModal: React.FC<ReportAuditVoucherModalProps> = (
       const blob = await canvasToBlob(canvas);
       const ok = await copyBlobToClipboard(blob);
       if (ok) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2500);
         setImageToast(lang === 'bn' ? '✓ ভাউচার ছবিটি কপি হয়েছে! চ্যাটে পেস্ট (Ctrl+V) করুন।' : '✓ Image copied to clipboard!');
       } else {
         const fileName = `voucher-${row.voucherNo ? row.voucherNo.replace(/[^a-zA-Z0-9_-]/g, '') : row.id.slice(0, 8)}.png`;
@@ -182,18 +184,6 @@ export const ReportAuditVoucherModal: React.FC<ReportAuditVoucherModalProps> = (
     } finally {
       setIsProcessingImage(false);
       setTimeout(() => setImageToast(null), 3000);
-    }
-  };
-
-  const handleCopySlipText = async () => {
-    const text = getVoucherText();
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -458,12 +448,13 @@ export const ReportAuditVoucherModal: React.FC<ReportAuditVoucherModalProps> = (
 
             <button
               type="button"
-              onClick={handleCopySlipText}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
-              title={lang === 'bn' ? 'টেক্সট কপি' : 'Copy Text'}
+              onClick={handleCopyImageToClipboard}
+              disabled={isProcessingImage}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-800 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+              title={lang === 'bn' ? 'ভাউচারের ছবি কপি করুন' : 'Copy Voucher Image'}
             >
               <Copy className="w-3.5 h-3.5" />
-              <span>{copied ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'টেক্সট কপি' : 'Text')}</span>
+              <span>{copied ? (lang === 'bn' ? 'ছবি কপি হয়েছে!' : 'Image Copied!') : (lang === 'bn' ? 'ছবি কপি' : 'Copy Image')}</span>
             </button>
           </div>
 

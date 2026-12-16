@@ -18,11 +18,13 @@ import {
   CreditCard,
   Printer,
   AlertTriangle,
+  HandCoins,
 } from 'lucide-react';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { exportToCSV } from '../../utils/storage';
-import { BankAccount, Transaction } from '../../types/finance';
+import { BankAccount, Transaction, BdReceivableTransaction } from '../../types/finance';
 import { UniversalTransactionEditModal } from '../Common/UniversalTransactionEditModal';
+import { BdBankLoanTracker } from './BdBankLoanTracker';
 
 export const BangladeshBankingView: React.FC = () => {
   const {
@@ -37,7 +39,12 @@ export const BangladeshBankingView: React.FC = () => {
     addBankAccount,
     updateBankAccount,
     transferBankFunds,
+    getBdReceivableTotals,
   } = useFinance();
+
+  // Active sub-tab: 'statement' | 'loans'
+  const [activeSubTab, setActiveSubTab] = useState<'statement' | 'loans'>('statement');
+  const [quickLendBankId, setQuickLendBankId] = useState<string | undefined>(undefined);
 
   // Filters
   const [selectedBankId, setSelectedBankId] = useState<string>('all');
@@ -80,8 +87,19 @@ export const BangladeshBankingView: React.FC = () => {
     return data.transactions.filter((tx) => tx.section === 'bd-bank');
   }, [data.transactions]);
 
+  const bdReceivableTransactions = useMemo(() => {
+    return data.bdReceivableTransactions || [];
+  }, [data.bdReceivableTransactions]);
+
+  const bdReceivableTotals = useMemo(() => {
+    return getBdReceivableTotals();
+  }, [getBdReceivableTotals, data.bdReceivableTransactions, data.bdReceivableBorrowers]);
+
   // Overall Statistics
-  const totalBalance = useMemo(() => getTotalBdBanksBalance(), [data.transactions, data.banks]);
+  const totalBalance = useMemo(
+    () => getTotalBdBanksBalance(),
+    [data.transactions, data.banks, data.bdReceivableTransactions]
+  );
 
   const totalIncome = useMemo(() => {
     return bdTransactions
@@ -101,46 +119,88 @@ export const BangladeshBankingView: React.FC = () => {
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
   }, [bdTransactions]);
 
-  // Filtered transactions
-  const filteredTransactions = useMemo(() => {
-    return bdTransactions.filter((tx) => {
-      // Bank filter
+  // Unified statement entries (Regular bank transactions + BD Bank loan lend/collect)
+  type UnifiedStatementEntry =
+    | { kind: 'tx'; tx: Transaction; date: string; createdAt: string }
+    | { kind: 'bd-loan'; loanTx: BdReceivableTransaction; date: string; createdAt: string };
+
+  const unifiedStatementEntries = useMemo<UnifiedStatementEntry[]>(() => {
+    const list: UnifiedStatementEntry[] = [];
+
+    bdTransactions.forEach((tx) => {
       if (selectedBankId !== 'all') {
         const matchesBank =
           tx.bankId === selectedBankId ||
           tx.fromBankId === selectedBankId ||
           tx.toBankId === selectedBankId;
-        if (!matchesBank) return false;
+        if (!matchesBank) return;
       }
 
-      // Type filter
       if (selectedType !== 'all') {
-        if (tx.type !== selectedType) return false;
+        if (selectedType === 'loan') return;
+        if (tx.type !== selectedType) return;
       }
 
-      // Category filter
       if (selectedCategory !== 'all') {
         if (tx.categoryId !== selectedCategory && tx.categoryNameBn !== selectedCategory) {
-          return false;
+          return;
         }
       }
 
-      // Date range filter
-      if (startDate && tx.date < startDate) return false;
-      if (endDate && tx.date > endDate) return false;
+      if (startDate && tx.date < startDate) return;
+      if (endDate && tx.date > endDate) return;
 
-      // Search Query
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const noteMatch = tx.note?.toLowerCase().includes(query);
         const catBnMatch = tx.categoryNameBn?.toLowerCase().includes(query);
         const catEnMatch = tx.categoryNameEn?.toLowerCase().includes(query);
-        if (!noteMatch && !catBnMatch && !catEnMatch) return false;
+        const voucherMatch = tx.voucherNo?.toLowerCase().includes(query);
+        if (!noteMatch && !catBnMatch && !catEnMatch && !voucherMatch) return;
       }
 
-      return true;
+      list.push({ kind: 'tx', tx, date: tx.date, createdAt: tx.createdAt });
     });
-  }, [bdTransactions, selectedBankId, selectedType, selectedCategory, startDate, endDate, searchQuery]);
+
+    bdReceivableTransactions.forEach((loanTx) => {
+      if (selectedBankId !== 'all' && loanTx.bankId !== selectedBankId) return;
+
+      if (selectedType !== 'all') {
+        if (selectedType === 'transfer') return;
+        if (selectedType === 'income' && loanTx.type !== 'collect') return;
+        if (selectedType === 'expense' && loanTx.type !== 'lend') return;
+      }
+
+      if (selectedCategory !== 'all') return;
+      if (startDate && loanTx.date < startDate) return;
+      if (endDate && loanTx.date > endDate) return;
+
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase();
+        const borrowerMatch = loanTx.borrowerName.toLowerCase().includes(query);
+        const noteMatch = loanTx.note?.toLowerCase().includes(query);
+        const voucherMatch = loanTx.voucherNo?.toLowerCase().includes(query);
+        if (!borrowerMatch && !noteMatch && !voucherMatch) return;
+      }
+
+      list.push({ kind: 'bd-loan', loanTx, date: loanTx.date, createdAt: loanTx.createdAt });
+    });
+
+    return list.sort((a, b) => {
+      const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
+      if (dateDiff !== 0) return dateDiff;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [
+    bdTransactions,
+    bdReceivableTransactions,
+    selectedBankId,
+    selectedType,
+    selectedCategory,
+    startDate,
+    endDate,
+    searchQuery,
+  ]);
 
   // Handle Bank Editing
   const startEditingBank = (bank: BankAccount) => {
@@ -254,7 +314,27 @@ export const BangladeshBankingView: React.FC = () => {
       lang === 'bn' ? 'নোট / বিবরণ' : 'Note',
     ];
 
-    const rows = filteredTransactions.map((tx) => {
+    const rows = unifiedStatementEntries.map((item) => {
+      if (item.kind === 'bd-loan') {
+        const ltx = item.loanTx;
+        const typeLabel =
+          ltx.type === 'lend'
+            ? lang === 'bn' ? 'লোন প্রদান (- ব্যাংক)' : 'Loan Given (- Bank)'
+            : lang === 'bn' ? 'লোন ফেরত (+ ব্যাংক)' : 'Loan Return (+ Bank)';
+        const bankInfo = data.banks.find((b) => b.id === ltx.bankId)?.name || 'Bank';
+        return [
+          ltx.date,
+          typeLabel,
+          ltx.type === 'lend'
+            ? lang === 'bn' ? `লোন: ${ltx.borrowerName}` : `Loan: ${ltx.borrowerName}`
+            : lang === 'bn' ? `লোন ফেরত: ${ltx.borrowerName}` : `Return: ${ltx.borrowerName}`,
+          ltx.amount,
+          bankInfo,
+          ltx.note || '',
+        ];
+      }
+
+      const tx = item.tx;
       let typeLabel: string = tx.type;
       if (tx.type === 'income') typeLabel = lang === 'bn' ? 'জমা / আয়' : 'Income';
       else if (tx.type === 'expense') typeLabel = lang === 'bn' ? 'খরচ / ব্যয়' : 'Expense';
@@ -341,6 +421,14 @@ export const BangladeshBankingView: React.FC = () => {
               <span>{lang === 'bn' ? 'নতুন লেনদেন' : 'New Transaction'}</span>
             </button>
             <button
+              type="button"
+              onClick={() => setActiveSubTab('loans')}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 rounded-lg transition-colors cursor-pointer shadow-2xs"
+            >
+              <HandCoins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>{lang === 'bn' ? 'লোন / পাওনা' : 'Bank Loans'}</span>
+            </button>
+            <button
               onClick={handleOpenTransfer}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 rounded-lg transition-colors cursor-pointer shadow-2xs"
               title={lang === 'bn' ? 'এক ব্যাংক থেকে অন্য ব্যাংকে টাকা স্থানান্তর' : 'Bank-to-Bank Transfer'}
@@ -411,6 +499,55 @@ export const BangladeshBankingView: React.FC = () => {
               {lang === 'bn' ? 'ব্যাংক থেকে সঞ্চয়ে ট্রান্সফার' : 'Bank to DPS/Insurance'}
             </p>
           </div>
+        </div>
+
+        {/* Clean Segmented Sub-Tab Strip */}
+        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('statement')}
+              className={`flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                activeSubTab === 'statement'
+                  ? 'bg-white dark:bg-slate-950 text-emerald-700 dark:text-emerald-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Landmark className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'ব্যাংক লেনদেন' : 'Bank Statement'}</span>
+              <span className="font-mono tabular-nums text-[11px] opacity-70">
+                · {bdTransactions.length + bdReceivableTransactions.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('loans')}
+              className={`flex items-center gap-2 px-3.5 py-2 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                activeSubTab === 'loans'
+                  ? 'bg-white dark:bg-slate-950 text-amber-700 dark:text-amber-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <HandCoins className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'ব্যাংক লোন / পাওনা' : 'Bank Loans & Recovery'}</span>
+              <span className="font-mono tabular-nums text-[11px] opacity-80">
+                · ৳{bdReceivableTotals.totalRemaining.toLocaleString(lang === 'bn' ? 'bn-BD' : 'en-US')}
+              </span>
+            </button>
+          </div>
+
+          {bdReceivableTotals.totalRemaining > 0 && activeSubTab === 'statement' && (
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('loans')}
+              className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+            >
+              {lang === 'bn'
+                ? `${bdReceivableTotals.activeBorrowersCount} জনের কাছে পাওনা বাকি: ${formatCurrency(bdReceivableTotals.totalRemaining, 'BDT', lang)} ➔`
+                : `${bdReceivableTotals.activeBorrowersCount} active due: ${formatCurrency(bdReceivableTotals.totalRemaining, 'BDT', lang)} ➔`}
+            </button>
+          )}
         </div>
       </div>
 
@@ -500,14 +637,26 @@ export const BangladeshBankingView: React.FC = () => {
           const currentBal = getBankBalance(bank.id);
           const isEditing = editingBankId === bank.id;
 
-          // Inflows and Outflows for this bank
-          const bankInflows = bdTransactions
+          // Inflows and Outflows for this bank (including BD Bank loan collections + and loans lent -)
+          const bankRegularInflows = bdTransactions
             .filter((tx) => (tx.type === 'income' && tx.bankId === bank.id) || (tx.type === 'transfer' && tx.toBankId === bank.id))
             .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
-          const bankOutflows = bdTransactions
+          const bankLoanInflows = bdReceivableTransactions
+            .filter((tx) => tx.type === 'collect' && tx.bankId === bank.id)
+            .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+          const bankInflows = bankRegularInflows + bankLoanInflows;
+
+          const bankRegularOutflows = bdTransactions
             .filter((tx) => (tx.type === 'expense' && tx.bankId === bank.id) || (tx.type === 'transfer' && tx.fromBankId === bank.id))
             .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+          const bankLoanOutflows = bdReceivableTransactions
+            .filter((tx) => tx.type === 'lend' && tx.bankId === bank.id)
+            .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
+
+          const bankOutflows = bankRegularOutflows + bankLoanOutflows;
 
           return (
             <div
@@ -622,7 +771,16 @@ export const BangladeshBankingView: React.FC = () => {
         })}
       </div>
 
-      {/* Transactions Ledger & Filters */}
+      {/* SUB-TAB 2: BD Bank Lending & Recovery Tracker */}
+      {activeSubTab === 'loans' && (
+        <BdBankLoanTracker
+          externalLendBankId={quickLendBankId}
+          onConsumeExternalLendBank={() => setQuickLendBankId(undefined)}
+        />
+      )}
+
+      {/* SUB-TAB 1: Transactions Ledger & Filters */}
+      {activeSubTab === 'statement' && (
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs transition-colors">
         {/* Ledger Header & Filter Controls */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
@@ -633,8 +791,8 @@ export const BangladeshBankingView: React.FC = () => {
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {lang === 'bn'
-                  ? `মোট ${filteredTransactions.length}টি এন্ট্রি প্রদর্শিত হচ্ছে`
-                  : `Showing ${filteredTransactions.length} transactions`}
+                  ? `মোট ${unifiedStatementEntries.length}টি এন্ট্রি প্রদর্শিত হচ্ছে`
+                  : `Showing ${unifiedStatementEntries.length} transactions`}
               </p>
             </div>
 
@@ -692,9 +850,10 @@ export const BangladeshBankingView: React.FC = () => {
               className="px-2.5 py-1.5 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 rounded-md focus:outline-hidden focus:ring-1 focus:ring-emerald-500 font-medium"
             >
               <option value="all">{lang === 'bn' ? 'সকল ধরণ' : 'All Types'}</option>
-              <option value="income">{lang === 'bn' ? 'শুধুমাত্র জমা / আয়' : 'Inflow (Income)'}</option>
-              <option value="expense">{lang === 'bn' ? 'শুধুমাত্র খরচ / ব্যয়' : 'Outflow (Expense)'}</option>
+              <option value="income">{lang === 'bn' ? 'শুধুমাত্র জমা / আয় (+)' : 'Inflow (Income)'}</option>
+              <option value="expense">{lang === 'bn' ? 'শুধুমাত্র খরচ / ব্যয় (-)' : 'Outflow (Expense)'}</option>
               <option value="transfer">{lang === 'bn' ? 'শুধুমাত্র ট্রান্সফার' : 'Transfers'}</option>
+              <option value="loan">{lang === 'bn' ? 'শুধুমাত্র ব্যাংক লোন ও ফেরত' : 'Bank Loans & Recovery'}</option>
             </select>
 
             {/* Category Filter */}
@@ -754,7 +913,7 @@ export const BangladeshBankingView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-800 dark:text-slate-200">
-              {filteredTransactions.length === 0 ? (
+              {unifiedStatementEntries.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center py-8 text-slate-400 dark:text-slate-500">
                     {lang === 'bn'
@@ -763,7 +922,69 @@ export const BangladeshBankingView: React.FC = () => {
                   </td>
                 </tr>
               ) : (
-                filteredTransactions.map((tx) => {
+                unifiedStatementEntries.map((item) => {
+                  if (item.kind === 'bd-loan') {
+                    const ltx = item.loanTx;
+                    const bankDisplay = data.banks.find((b) => b.id === ltx.bankId)?.name || '-';
+                    const isLend = ltx.type === 'lend';
+                    return (
+                      <tr key={`loan-${ltx.id}`} className="group hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-colors">
+                        <td className="py-2.5 px-2.5 xl:px-3 whitespace-nowrap font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                          {formatDate(ltx.date, lang)}
+                        </td>
+                        <td className="py-2.5 px-2.5 xl:px-3 whitespace-nowrap">
+                          <span
+                            className={`font-semibold flex items-center gap-1 ${
+                              isLend ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+                            }`}
+                          >
+                            <HandCoins className="w-3 h-3 shrink-0" />
+                            <span>
+                              {isLend
+                                ? lang === 'bn' ? 'লোন প্রদান (-)' : 'Loan Given (-)'
+                                : lang === 'bn' ? 'লোন ফেরত (+)' : 'Loan Return (+)'}
+                            </span>
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2.5 xl:px-3 text-slate-700 dark:text-slate-300 font-medium max-w-[165px] xl:max-w-[205px] truncate" title={bankDisplay}>
+                          {bankDisplay}
+                        </td>
+                        <td className="py-2.5 px-2.5 xl:px-3 font-medium text-slate-900 dark:text-white max-w-[140px] xl:max-w-[175px] truncate">
+                          {isLend
+                            ? lang === 'bn' ? `লোন: ${ltx.borrowerName}` : `Loan: ${ltx.borrowerName}`
+                            : lang === 'bn' ? `ফেরত: ${ltx.borrowerName}` : `Return: ${ltx.borrowerName}`}
+                        </td>
+                        <td className="py-2.5 px-2.5 xl:px-3 text-slate-600 dark:text-slate-400 max-w-[175px] xl:max-w-[230px]">
+                          <div className="truncate" title={ltx.note || ''}>
+                            {ltx.note || '-'}
+                          </div>
+                          {ltx.voucherNo && (
+                            <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono border border-slate-200 dark:border-slate-700">
+                              {lang === 'bn' ? 'ভাউচার:' : 'Ref:'} {ltx.voucherNo}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2.5 xl:px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap">
+                          <span className={isLend ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}>
+                            {isLend ? '-' : '+'} {formatCurrency(ltx.amount, 'BDT', lang)}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2.5 xl:px-3 text-center whitespace-nowrap sticky right-0 z-10 bg-white dark:bg-slate-900 group-hover:bg-amber-50/40 dark:group-hover:bg-slate-800/90 border-l border-slate-100 dark:border-slate-800 shadow-[-4px_0_8px_-4px_rgba(15,23,42,0.06)] transition-colors no-print">
+                          <button
+                            type="button"
+                            onClick={() => setActiveSubTab('loans')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 border border-amber-200/80 dark:border-amber-800/70 rounded-md transition-colors cursor-pointer"
+                            title={lang === 'bn' ? 'ব্যাংক লোন / পাওনা খতিয়ানে দেখুন ও এডিট করুন' : 'Manage in Bank Loans tab'}
+                          >
+                            <HandCoins className="w-3 h-3 shrink-0" />
+                            <span>{lang === 'bn' ? 'লোন খতিয়ান' : 'Loan Ledger'}</span>
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  const tx = item.tx;
                   let bankDisplay = '-';
                   if (tx.type === 'transfer') {
                     const fromB = data.banks.find((b) => b.id === tx.fromBankId)?.name || 'Bank';
@@ -867,6 +1088,7 @@ export const BangladeshBankingView: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
 
       {/* MODAL: Bank-to-Bank Fund Transfer */}
       {isTransferModalOpen && (

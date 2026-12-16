@@ -14,6 +14,8 @@ import {
   KuwaitPayableLender,
   KuwaitPayableTransaction,
   OfficeCashEntry,
+  BdReceivableBorrower,
+  BdReceivableTransaction,
   SmartAlert,
   Transaction,
 } from '../types/finance';
@@ -252,6 +254,29 @@ interface FinanceContextType {
   addOfficeCashEntry: (entry: Omit<OfficeCashEntry, 'id' | 'createdAt' | 'currency'>) => OfficeCashEntry;
   updateOfficeCashEntry: (id: string, updates: Partial<OfficeCashEntry>) => void;
   deleteOfficeCashEntry: (id: string) => void;
+  // BD Bank Receivable Loans (বাংলাদেশের ব্যাংক থেকে কাউকে টাকা লোন দেওয়া ও ব্যাংকে ফেরত নেওয়া)
+  getBdReceivableTotals: () => {
+    totalLent: number;
+    totalCollected: number;
+    totalRemaining: number;
+    activeBorrowersCount: number;
+    totalBorrowersCount: number;
+    transactionsCount: number;
+  };
+  getBdBorrowerBalance: (borrowerId: string) => {
+    totalLent: number;
+    totalCollected: number;
+    remaining: number;
+    lendCount: number;
+    collectCount: number;
+    transactions: BdReceivableTransaction[];
+  };
+  addBdReceivableBorrower: (borrower: Omit<BdReceivableBorrower, 'id' | 'createdAt'>) => BdReceivableBorrower;
+  updateBdReceivableBorrower: (id: string, updates: Partial<BdReceivableBorrower>) => void;
+  deleteBdReceivableBorrower: (id: string) => void;
+  addBdReceivableTransaction: (tx: Omit<BdReceivableTransaction, 'id' | 'createdAt' | 'currency'>) => BdReceivableTransaction;
+  updateBdReceivableTransaction: (id: string, updates: Partial<BdReceivableTransaction>) => void;
+  deleteBdReceivableTransaction: (id: string) => void;
   restoreAllData: (newData: AppData) => void;
   resetToDemoData: () => void;
 
@@ -821,7 +846,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const getBankBalance = (bankId: string): number => {
     const bank = data.banks.find((b) => b.id === bankId);
     if (!bank) return 0;
-    return calculateBankBalance(bank, data.transactions);
+    return calculateBankBalance(bank, data.transactions, data.bdReceivableTransactions);
   };
 
   const getSavingsBalance = (savingsId: string): number => {
@@ -831,7 +856,10 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   };
 
   const getTotalBdBanksBalance = (): number => {
-    return data.banks.reduce((acc, bank) => acc + calculateBankBalance(bank, data.transactions), 0);
+    return data.banks.reduce(
+      (acc, bank) => acc + calculateBankBalance(bank, data.transactions, data.bdReceivableTransactions),
+      0
+    );
   };
 
   const getTotalDpsSavings = (): number => {
@@ -978,7 +1006,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       data.transactions,
       data.bossDeposits,
       data.kuwaitReceivableTransactions,
-      data.kuwaitPayableTransactions
+      data.kuwaitPayableTransactions,
+      data.bdReceivableTransactions
     );
   };
 
@@ -1596,6 +1625,131 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
+  // BD Bank Receivable Loans Handlers (বাংলাদেশের ব্যাংক থেকে লোন প্রদান ও ফেরত নেওয়া)
+  const getBdReceivableTotals = () => {
+    const borrowers = data.bdReceivableBorrowers || [];
+    const txs = data.bdReceivableTransactions || [];
+
+    const totalLent = txs
+      .filter((t) => t.type === 'lend')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+    const totalCollected = txs
+      .filter((t) => t.type === 'collect')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+    const totalRemaining = Math.max(0, totalLent - totalCollected);
+
+    const activeBorrowersCount = borrowers.filter((borrower) => {
+      const l = txs
+        .filter((t) => t.borrowerId === borrower.id && t.type === 'lend')
+        .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      const c = txs
+        .filter((t) => t.borrowerId === borrower.id && t.type === 'collect')
+        .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+      return l - c > 0.01;
+    }).length;
+
+    return {
+      totalLent,
+      totalCollected,
+      totalRemaining,
+      activeBorrowersCount,
+      totalBorrowersCount: borrowers.length,
+      transactionsCount: txs.length,
+    };
+  };
+
+  const getBdBorrowerBalance = (borrowerId: string) => {
+    const txs = (data.bdReceivableTransactions || []).filter((t) => t.borrowerId === borrowerId);
+    const totalLent = txs
+      .filter((t) => t.type === 'lend')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+    const totalCollected = txs
+      .filter((t) => t.type === 'collect')
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+    const remaining = Math.max(0, totalLent - totalCollected);
+    const lendCount = txs.filter((t) => t.type === 'lend').length;
+    const collectCount = txs.filter((t) => t.type === 'collect').length;
+    const sortedTxs = txs.slice().sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+    return {
+      totalLent,
+      totalCollected,
+      remaining,
+      lendCount,
+      collectCount,
+      transactions: sortedTxs,
+    };
+  };
+
+  const addBdReceivableBorrower = (borrower: Omit<BdReceivableBorrower, 'id' | 'createdAt'>): BdReceivableBorrower => {
+    const newBorrower: BdReceivableBorrower = {
+      ...borrower,
+      id: `brb-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      createdAt: new Date().toISOString(),
+    };
+    setData((prev) => ({
+      ...prev,
+      bdReceivableBorrowers: [...(prev.bdReceivableBorrowers || []), newBorrower],
+    }));
+    return newBorrower;
+  };
+
+  const updateBdReceivableBorrower = (id: string, updates: Partial<BdReceivableBorrower>) => {
+    setData((prev) => ({
+      ...prev,
+      bdReceivableBorrowers: (prev.bdReceivableBorrowers || []).map((b) => (b.id === id ? { ...b, ...updates } : b)),
+      bdReceivableTransactions: updates.name
+        ? (prev.bdReceivableTransactions || []).map((t) =>
+            t.borrowerId === id ? { ...t, borrowerName: updates.name! } : t
+          )
+        : prev.bdReceivableTransactions,
+    }));
+  };
+
+  const deleteBdReceivableBorrower = (id: string) => {
+    setData((prev) => ({
+      ...prev,
+      bdReceivableBorrowers: (prev.bdReceivableBorrowers || []).filter((b) => b.id !== id),
+      bdReceivableTransactions: (prev.bdReceivableTransactions || []).filter((t) => t.borrowerId !== id),
+    }));
+  };
+
+  const addBdReceivableTransaction = (
+    tx: Omit<BdReceivableTransaction, 'id' | 'createdAt' | 'currency'>
+  ): BdReceivableTransaction => {
+    const autoVoucher = tx.voucherNo && tx.voucherNo.trim() ? tx.voucherNo.trim() : getNextVoucherNo();
+    const newTx: BdReceivableTransaction = {
+      ...tx,
+      voucherNo: autoVoucher,
+      id: `brt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      currency: 'BDT',
+      createdAt: new Date().toISOString(),
+    };
+    setData((prev) => ({
+      ...prev,
+      bdReceivableTransactions: [newTx, ...(prev.bdReceivableTransactions || [])],
+    }));
+    return newTx;
+  };
+
+  const updateBdReceivableTransaction = (id: string, updates: Partial<BdReceivableTransaction>) => {
+    setData((prev) => ({
+      ...prev,
+      bdReceivableTransactions: (prev.bdReceivableTransactions || []).map((t) =>
+        t.id === id ? { ...t, ...updates } : t
+      ),
+    }));
+  };
+
+  const deleteBdReceivableTransaction = (id: string) => {
+    setData((prev) => ({
+      ...prev,
+      bdReceivableTransactions: (prev.bdReceivableTransactions || []).filter((t) => t.id !== id),
+    }));
+  };
+
   const restoreAllData = (newData: AppData) => {
     const validated = validateAndSanitizeAppData(newData);
     if (!validated) return;
@@ -1722,6 +1876,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const banks = getTotalBdBanksBalance();
     const dps = getTotalDpsSavings();
     const insurance = getTotalInsuranceSavings();
+    const bdReceivable = getBdReceivableTotals().totalRemaining;
     const boss = getBossSalaryTotals().remainingBalance;
     const receivable = getKuwaitReceivableTotals().totalRemaining;
     const payable = getKuwaitPayableTotals().totalRemaining;
@@ -1730,7 +1885,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const kuwaitNetKwd = boss + receivable - payable;
     const kuwaitNetBdt = kuwaitNetKwd * kwdRate;
 
-    return Math.round(banks + dps + insurance + kuwaitNetBdt);
+    return Math.round(banks + dps + insurance + bdReceivable + kuwaitNetBdt);
   };
 
   // Smart Due Dates & Alerts (Automated & Intelligent)
@@ -1769,6 +1924,40 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           targetDate: borrower.dueDate,
           isOverdue,
           actionSection: 'kuwait-personal',
+        });
+      }
+    });
+
+    // 1b. BD Bank Receivable Loans Due
+    const bdBorrowers = data.bdReceivableBorrowers || [];
+    const bdRxTxs = data.bdReceivableTransactions || [];
+    bdBorrowers.forEach((borrower) => {
+      const lent = bdRxTxs
+        .filter((t) => t.borrowerId === borrower.id && t.type === 'lend')
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const collected = bdRxTxs
+        .filter((t) => t.borrowerId === borrower.id && t.type === 'collect')
+        .reduce((sum, t) => sum + Number(t.amount || 0), 0);
+      const remaining = lent - collected;
+
+      if (remaining > 0.01) {
+        const isOverdue = !!borrower.dueDate && borrower.dueDate < today;
+        alerts.push({
+          id: `alert-bd-recv-${borrower.id}`,
+          type: 'bd_receivable_loan',
+          titleBn: `${borrower.name} এর কাছে বিডি ব্যাংক লোন পাওনা`,
+          titleEn: `BD Bank Loan Receivable from ${borrower.name}`,
+          descriptionBn: isOverdue
+            ? `পরিশোধের নির্ধারিত মেয়াদ উত্তীর্ণ (${borrower.dueDate})। বাকি পাওনা: ৳${remaining.toLocaleString('en-US')}`
+            : borrower.dueDate
+            ? `পরিশোধের মেয়াদ: ${borrower.dueDate}। বাকি পাওনা: ৳${remaining.toLocaleString('en-US')}`
+            : `ব্যাংক থেকে প্রদত্ত লোন পাওনা বাকি। অবশিষ্ট: ৳${remaining.toLocaleString('en-US')}`,
+          descriptionEn: `Outstanding BD Bank loan: ৳${remaining.toLocaleString('en-US')}${borrower.dueDate ? ` (Due: ${borrower.dueDate})` : ''}`,
+          amount: remaining,
+          currency: 'BDT',
+          targetDate: borrower.dueDate,
+          isOverdue,
+          actionSection: 'bd-bank',
         });
       }
     });
@@ -2019,6 +2208,14 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         addOfficeCashEntry,
         updateOfficeCashEntry,
         deleteOfficeCashEntry,
+        getBdReceivableTotals,
+        getBdBorrowerBalance,
+        addBdReceivableBorrower,
+        updateBdReceivableBorrower,
+        deleteBdReceivableBorrower,
+        addBdReceivableTransaction,
+        updateBdReceivableTransaction,
+        deleteBdReceivableTransaction,
         restoreAllData,
         resetToDemoData,
         isUniversalSearchOpen,

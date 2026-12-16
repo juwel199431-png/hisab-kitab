@@ -226,7 +226,8 @@ export function getNextVoucherNumber(
   transactions: Array<{ voucherNo?: string }> = [],
   bossDeposits: Array<{ receiptNumber?: string }> = [],
   kuwaitReceivables: Array<{ voucherNo?: string }> = [],
-  kuwaitPayables: Array<{ voucherNo?: string }> = []
+  kuwaitPayables: Array<{ voucherNo?: string }> = [],
+  bdReceivables: Array<{ voucherNo?: string }> = []
 ): string {
   const allVouchers: string[] = [];
 
@@ -241,6 +242,9 @@ export function getNextVoucherNumber(
   });
   kuwaitPayables.forEach((p) => {
     if (p?.voucherNo && p.voucherNo.trim()) allVouchers.push(p.voucherNo.trim());
+  });
+  bdReceivables.forEach((b) => {
+    if (b?.voucherNo && b.voucherNo.trim()) allVouchers.push(b.voucherNo.trim());
   });
 
   let maxNum = 0;

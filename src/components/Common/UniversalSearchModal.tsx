@@ -194,6 +194,51 @@ export const UniversalSearchModal: React.FC<UniversalSearchModalProps> = ({ isOp
       }
     });
 
+    // 5b. BD Bank Receivable Borrowers & Loan Transactions
+    (data.bdReceivableBorrowers || []).forEach((bor) => {
+      if (bor.name.toLowerCase().includes(q) || bor.phone?.toLowerCase().includes(q) || bor.notes?.toLowerCase().includes(q)) {
+        list.push({
+          id: `bd-bor-${bor.id}`,
+          section: 'bd-bank',
+          sectionLabelBn: 'ব্যাংক লোন / পাওনা',
+          sectionLabelEn: 'BD Bank Loan',
+          title: bor.name,
+          subtitle: `${lang === 'bn' ? 'ব্যাংক লোন গ্রহীতা' : 'BD Bank Borrower'} ${bor.phone ? `(${bor.phone})` : ''}`,
+          icon: Landmark,
+          badgeColor: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300',
+        });
+      }
+    });
+
+    (data.bdReceivableTransactions || []).forEach((tx) => {
+      const bankName = data.banks.find((b) => b.id === tx.bankId)?.name || '';
+      if (
+        tx.borrowerName.toLowerCase().includes(q) ||
+        bankName.toLowerCase().includes(q) ||
+        tx.voucherNo?.toLowerCase().includes(q) ||
+        tx.note?.toLowerCase().includes(q) ||
+        String(tx.amount).includes(q) ||
+        tx.date.includes(q)
+      ) {
+        list.push({
+          id: `bd-loan-${tx.id}`,
+          section: 'bd-bank',
+          sectionLabelBn: tx.type === 'lend' ? 'ব্যাংক লোন প্রদান (-)' : 'ব্যাংক লোন ফেরত (+)',
+          sectionLabelEn: tx.type === 'lend' ? 'BD Bank Loan Given (-)' : 'BD Bank Loan Returned (+)',
+          title: `${tx.type === 'lend' ? (lang === 'bn' ? 'লোন প্রদান' : 'Loan Given') : (lang === 'bn' ? 'লোন ফেরত' : 'Loan Returned')}: ${tx.borrowerName}`,
+          subtitle: `${bankName ? `${bankName} • ` : ''}${tx.note || ''} ${tx.voucherNo ? `(ভাউচার: ${tx.voucherNo})` : ''}`.trim(),
+          amount: tx.amount,
+          currency: 'BDT',
+          date: tx.date,
+          type: tx.type === 'lend' ? 'expense' : 'income',
+          icon: Landmark,
+          badgeColor: tx.type === 'lend'
+            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300',
+        });
+      }
+    });
+
     // 6. DPS & Insurance search
     (data.savingsAccounts || []).forEach((acc) => {
       if (acc.name.toLowerCase().includes(q) || acc.accountNumber.toLowerCase().includes(q) || acc.institution?.toLowerCase().includes(q)) {

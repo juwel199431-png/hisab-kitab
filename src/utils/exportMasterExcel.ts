@@ -113,6 +113,27 @@ export function exportMasterFinancialReport(data: AppData, lang: 'bn' | 'en' = '
     ]);
   });
 
+  // 5. BD Bank Receivable Loans
+  (data.bdReceivableTransactions || []).forEach((tx) => {
+    const bankName = data.banks.find((b) => b.id === tx.bankId)?.name || '';
+    rows.push([
+      tx.date,
+      lang === 'bn' ? 'বাংলাদেশের ব্যাংক (লোন ও পাওনা)' : 'BD Bank Loan',
+      tx.type === 'lend'
+        ? lang === 'bn' ? 'ব্যাংক লোন প্রদান (-)' : 'Bank Loan Given (-)'
+        : lang === 'bn' ? 'ব্যাংক লোন ফেরত (+)' : 'Bank Loan Returned (+)',
+      tx.amount,
+      'BDT',
+      lang === 'bn'
+        ? tx.type === 'lend' ? 'ব্যাংক থেকে লোন প্রদান' : 'ব্যাংকে লোন ফেরত'
+        : tx.type === 'lend' ? 'Bank Loan Given' : 'Bank Loan Returned',
+      bankName ? `${tx.borrowerName} (${bankName})` : tx.borrowerName,
+      tx.voucherNo || '',
+      tx.type === 'collect' ? 'Returned' : 'Outstanding',
+      tx.note || '',
+    ]);
+  });
+
   // Sort rows by date descending
   rows.sort((a, b) => String(b[0]).localeCompare(String(a[0])));
 

@@ -158,9 +158,13 @@ export const WhatsAppImageShareModal: React.FC<WhatsAppImageShareModalProps> = (
     openExternalWhatsApp(waUrl);
 
     setStatusMessage(
-      lang === 'bn'
-        ? '✓ ভাউচারের ছবি কপি ও ডাউনলোড হয়েছে! হোয়াটসঅ্যাপ চ্যাট বক্সে গিয়ে Ctrl + V (Paste) চাপুন।'
-        : '✓ Image copied & downloaded! Press Ctrl + V (Paste) into WhatsApp chat.'
+      copyOk
+        ? lang === 'bn'
+          ? '✓ ভাউচারের ছবি কপি ও ডাউনলোড হয়েছে! হোয়াটসঅ্যাপ চ্যাট বক্সে গিয়ে Ctrl + V (Paste) চাপুন।'
+          : '✓ Image copied & downloaded! Press Ctrl + V (Paste) into WhatsApp chat.'
+        : lang === 'bn'
+        ? 'ছবিটি ডাউনলোড হয়েছে! সরাসরি কপি করতে ছবির উপর Right-Click করে "Copy Image" দিন, অথবা ডাউনলোড করা ছবি পাঠান।'
+        : 'Image downloaded! Right-click the image above and choose "Copy image", or send the downloaded PNG.'
     );
   };
 
@@ -181,8 +185,8 @@ export const WhatsAppImageShareModal: React.FC<WhatsAppImageShareModalProps> = (
       downloadBlobAsImage(blob, fileName);
       setStatusMessage(
         lang === 'bn'
-          ? 'ক্লিপবোর্ড সাপোর্ট নেই, ছবিটি ডাউনলোড করা হয়েছে।'
-          : 'Clipboard not supported. Image downloaded.'
+          ? 'বাটন দিয়ে কপি ব্লক থাকায় ছবিটি ডাউনলোড হয়েছে — চাইলে ছবির উপর Right-Click করে "Copy Image" দিতে পারেন।'
+          : 'Clipboard write blocked by browser. Image downloaded — or right-click the preview image and select "Copy image".'
       );
     }
   };

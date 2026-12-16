@@ -613,8 +613,31 @@ export const ReportsView: React.FC = () => {
       });
     });
 
+    // 6. BD Bank Receivable Loans (ব্যাংক থেকে লোন প্রদান ও ফেরত)
+    (data.bdReceivableTransactions || []).forEach((tx) => {
+      const bank = data.banks.find((b) => b.id === tx.bankId);
+      rows.push({
+        id: tx.id,
+        sourceType: 'bd-receivable',
+        date: tx.date,
+        section: 'bd-bank',
+        sectionNameBn: 'বাংলাদেশের ব্যাংক (লোন)',
+        sectionNameEn: 'BD Bank (Loan)',
+        type: tx.type === 'lend' ? 'expense' : 'income',
+        categoryNameBn: `${tx.type === 'lend' ? 'লোন প্রদান (-)' : 'লোন ফেরত (+)'}: ${tx.borrowerName}`,
+        categoryNameEn: `${tx.type === 'lend' ? 'Bank Loan Given (-)' : 'Bank Loan Returned (+)'}: ${tx.borrowerName}`,
+        amount: Number(tx.amount || 0),
+        currency: 'BDT',
+        note: tx.note,
+        bankName: bank?.name,
+        borrowerId: tx.borrowerId,
+        borrowerName: tx.borrowerName,
+        voucherNo: tx.voucherNo,
+      });
+    });
+
     return rows;
-  }, [data.transactions, data.bossDeposits, data.kuwaitLoans, data.kuwaitPayableTransactions, data.kuwaitReceivableTransactions, data.banks]);
+  }, [data.transactions, data.bossDeposits, data.kuwaitLoans, data.kuwaitPayableTransactions, data.kuwaitReceivableTransactions, data.bdReceivableTransactions, data.banks]);
 
   // Categories available for current selection
   const availableCategories = useMemo(() => {
@@ -1018,13 +1041,25 @@ export const ReportsView: React.FC = () => {
         }
       });
 
+      (data.bdReceivableTransactions || []).forEach((tx) => {
+        if (startDate && tx.date >= startDate) return;
+        const amt = Number(tx.amount || 0);
+        if (selectedBankId !== 'all') {
+          if (tx.bankId !== selectedBankId) return;
+        } else {
+          if (!data.banks.some((b) => b.id === tx.bankId)) return;
+        }
+        if (tx.type === 'collect') priorInflows += amt;
+        else priorOutflows += amt;
+      });
+
       openingBal = baseOpening + priorInflows - priorOutflows;
     }
 
     // 3. Period Items (within date range)
     interface RawSubItem {
       id: string;
-      sourceType: 'transaction' | 'boss-deposit';
+      sourceType: 'transaction' | 'boss-deposit' | 'bd-receivable';
       date: string;
       voucher: string;
       account: string;
@@ -1241,6 +1276,44 @@ export const ReportsView: React.FC = () => {
           }
         }
       });
+
+      // BD Bank Receivable Loan transactions (lend = outflow/credit, collect = inflow/debit)
+      (data.bdReceivableTransactions || []).forEach((tx) => {
+        if (startDate && tx.date < startDate) return;
+        if (endDate && tx.date > endDate) return;
+        if (selectedBankId !== 'all' && tx.bankId !== selectedBankId) return;
+        if (categoryFilter !== 'all') return;
+        if (statusFilter !== 'all') return;
+
+        const mappedType = tx.type === 'collect' ? 'income' : 'expense';
+        if (typeFilter !== 'all' && mappedType !== typeFilter) return;
+
+        const amt = Number(tx.amount || 0);
+        const origRow = unifiedData.find((u) => u.sourceType === 'bd-receivable' && u.id === tx.id);
+        const bankLabel = data.banks.find((b) => b.id === tx.bankId)?.name;
+        const accLabel =
+          tx.type === 'lend'
+            ? lang === 'bn'
+              ? `লোন প্রদান (-): ${tx.borrowerName}`
+              : `Bank Loan Given: ${tx.borrowerName}`
+            : lang === 'bn'
+            ? `লোন ফেরত (+): ${tx.borrowerName}`
+            : `Bank Loan Returned: ${tx.borrowerName}`;
+
+        rawItems.push({
+          id: tx.id,
+          sourceType: 'bd-receivable',
+          date: tx.date,
+          voucher: tx.voucherNo
+            ? `${tx.type === 'collect' ? 'Rct' : 'Pmt'} : ${tx.voucherNo}`
+            : `${tx.type === 'collect' ? 'Rct' : 'Pmt'} : ${tx.id.slice(-4)}`,
+          account: selectedBankId === 'all' && bankLabel ? `${accLabel} (${bankLabel})` : accLabel,
+          debit: tx.type === 'collect' ? amt : 0,
+          credit: tx.type === 'lend' ? amt : 0,
+          remarks: tx.note || '',
+          originalRow: origRow,
+        });
+      });
     }
 
     // 4. Search Filter
@@ -1301,6 +1374,7 @@ export const ReportsView: React.FC = () => {
     data.banks,
     data.bossDeposits,
     data.transactions,
+    data.bdReceivableTransactions,
     data.categories,
     lang,
     unifiedData,

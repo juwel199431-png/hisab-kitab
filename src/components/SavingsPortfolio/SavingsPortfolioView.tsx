@@ -106,7 +106,7 @@ export const SavingsPortfolioView: React.FC = () => {
 
   const totalDps = useMemo(() => getTotalDpsSavings(), [data.savingsAccounts, data.transactions]);
   const totalInsurance = useMemo(() => getTotalInsuranceSavings(), [data.savingsAccounts, data.transactions]);
-  const totalBanks = useMemo(() => getTotalBdBanksBalance(), [data.banks, data.transactions]);
+  const totalBanks = useMemo(() => getTotalBdBanksBalance(), [data.banks, data.transactions, data.bdReceivableTransactions]);
   const grandTotal = totalBanks + totalDps + totalInsurance;
 
   // Loan Repayments Transactions

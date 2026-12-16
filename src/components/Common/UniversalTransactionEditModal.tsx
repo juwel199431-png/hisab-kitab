@@ -20,7 +20,7 @@ import { Transaction, BossSalaryDeposit, KuwaitPersonalLoan, KuwaitPayableTransa
 
 export interface UniversalEditTarget {
   id: string;
-  sourceType: 'transaction' | 'boss-deposit' | 'kuwait-loan' | 'kuwait-payable' | 'kuwait-receivable';
+  sourceType: 'transaction' | 'boss-deposit' | 'kuwait-loan' | 'kuwait-payable' | 'kuwait-receivable' | 'bd-receivable';
 }
 
 interface UniversalTransactionEditModalProps {
@@ -42,6 +42,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
     updateKuwaitLoan,
     updateKuwaitPayableTransaction,
     updateKuwaitReceivableTransaction,
+    updateBdReceivableTransaction,
   } = useFinance();
 
   // Find the exact item from store based on target
@@ -50,6 +51,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
   const loanItem = target?.sourceType === 'kuwait-loan' ? (data.kuwaitLoans || []).find((l) => l.id === target.id) : null;
   const payableItem = target?.sourceType === 'kuwait-payable' ? (data.kuwaitPayableTransactions || []).find((p) => p.id === target.id) : null;
   const receivableItem = target?.sourceType === 'kuwait-receivable' ? (data.kuwaitReceivableTransactions || []).find((p) => p.id === target.id) : null;
+  const bdReceivableItem = target?.sourceType === 'bd-receivable' ? (data.bdReceivableTransactions || []).find((p) => p.id === target.id) : null;
 
   // Form states
   const [date, setDate] = useState('');
@@ -138,9 +140,16 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
       setReceivableType(receivableItem.type || 'lend');
       setVoucherNo(receivableItem.voucherNo || '');
       setNote(receivableItem.note || '');
+    } else if (target.sourceType === 'bd-receivable' && bdReceivableItem) {
+      setDate(bdReceivableItem.date || '');
+      setAmount(bdReceivableItem.amount ? String(bdReceivableItem.amount) : '');
+      setReceivableType(bdReceivableItem.type || 'lend');
+      setBankId(bdReceivableItem.bankId || '');
+      setVoucherNo(bdReceivableItem.voucherNo || '');
+      setNote(bdReceivableItem.note || '');
     }
     setError(null);
-  }, [isOpen, target, txItem, depItem, loanItem, payableItem, receivableItem]);
+  }, [isOpen, target, txItem, depItem, loanItem, payableItem, receivableItem, bdReceivableItem]);
 
   if (!isOpen || !target) return null;
 
@@ -306,6 +315,23 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
       });
 
       onClose();
+    } else if (target.sourceType === 'bd-receivable') {
+      if (!bdReceivableItem) return;
+      if (!bankId) {
+        setError(lang === 'bn' ? 'সংশ্লিষ্ট ব্যাংক নির্বাচন করুন' : 'Select a BD bank');
+        return;
+      }
+
+      updateBdReceivableTransaction(target.id, {
+        date,
+        amount: parsedAmount,
+        type: receivableType,
+        bankId,
+        voucherNo: voucherNo.trim() || undefined,
+        note: note.trim() || undefined,
+      });
+
+      onClose();
     }
   };
 
@@ -321,7 +347,11 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <span>
-                  {target.sourceType === 'kuwait-receivable'
+                  {target.sourceType === 'bd-receivable'
+                    ? lang === 'bn'
+                      ? 'ব্যাংক লোন / পাওনা লেনদেন এডিট'
+                      : 'Edit BD Bank Loan Transaction'
+                    : target.sourceType === 'kuwait-receivable'
                     ? lang === 'bn'
                       ? 'ব্যক্তিগত পাওনা লোন লেনদেন এডিট'
                       : 'Edit Receivable Loan Transaction'
@@ -1207,6 +1237,126 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                   onChange={(e) => setNote(e.target.value)}
                   placeholder={lang === 'bn' ? 'ধার দেওয়া বা ফেরত পাওয়ার বিবরণ...' : 'Transaction notes...'}
                   className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                />
+              </div>
+            </>
+          )}
+
+          {/* BD Bank Receivable Loan Transaction Form */}
+          {target.sourceType === 'bd-receivable' && bdReceivableItem && (
+            <>
+              <div className="p-3 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-lg">
+                <div className="flex items-center justify-between text-xs font-bold text-indigo-900 dark:text-indigo-200">
+                  <span>{lang === 'bn' ? 'গ্রহীতার নাম (Borrower)' : 'Borrower'}:</span>
+                  <span className="font-mono text-sm px-2 py-0.5 bg-white dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 rounded-md text-indigo-700 dark:text-indigo-300">
+                    {bdReceivableItem.borrowerName}
+                  </span>
+                </div>
+                <p className="text-[11px] text-indigo-800 dark:text-indigo-300 mt-1">
+                  {lang === 'bn'
+                    ? 'বাংলাদেশের ব্যাংক থেকে লোন প্রদান (-) ও ফেরত আদায় (+)।'
+                    : 'BD Bank receivable loan: Lend subtracts (-) and Collect adds (+) to selected BD bank.'}
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {lang === 'bn' ? 'লেনদেনের ধরন *' : 'Transaction Type *'}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReceivableType('lend')}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 ${
+                      receivableType === 'lend'
+                        ? 'bg-rose-600 text-white border-rose-600 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span>{lang === 'bn' ? 'লোন প্রদান (- ব্যাংক)' : 'Lend (- Bank)'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReceivableType('collect')}
+                    className={`py-2 px-3 rounded-lg text-xs font-bold border transition-colors flex items-center justify-center gap-1.5 ${
+                      receivableType === 'collect'
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    <span>{lang === 'bn' ? 'লোন ফেরত (+ ব্যাংক)' : 'Collect (+ Bank)'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {lang === 'bn' ? 'সংশ্লিষ্ট বাংলাদেশ ব্যাংক *' : 'BD Bank Account *'}
+                </label>
+                <select
+                  value={bankId}
+                  onChange={(e) => setBankId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                >
+                  <option value="">{lang === 'bn' ? '-- ব্যাংক নির্বাচন করুন --' : '-- Select Bank --'}</option>
+                  {data.banks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.accountNumber})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {lang === 'bn' ? 'তারিখ *' : 'Date *'}
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {lang === 'bn' ? 'পরিমাণ (BDT / ৳) *' : 'Amount (BDT) *'}
+                  </label>
+                  <input
+                    type="number"
+                    step="1"
+                    required
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono font-bold"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {lang === 'bn' ? 'ভাউচার / রেফারেন্স নং' : 'Voucher / Ref No'}
+                </label>
+                <input
+                  type="text"
+                  value={voucherNo}
+                  onChange={(e) => setVoucherNo(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  {lang === 'bn' ? 'নোট ও বিবরণ' : 'Note & Details'}
+                </label>
+                <textarea
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </>
