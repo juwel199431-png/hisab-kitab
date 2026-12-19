@@ -454,9 +454,27 @@ export function forceAutoSnapshot(data: AppData): void {
   }
 }
 
+function canonicalizeForFingerprint(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeForFingerprint(item));
+  }
+  const obj = value as Record<string, unknown>;
+  const sorted: Record<string, unknown> = {};
+  for (const key of Object.keys(obj).sort()) {
+    const v = obj[key];
+    if (v !== undefined) {
+      sorted[key] = canonicalizeForFingerprint(v);
+    }
+  }
+  return sorted;
+}
+
 export function getLedgerFingerprint(data: AppData): string {
   const { lastUpdated: _ignored, ...rest } = data;
-  return JSON.stringify(rest);
+  return JSON.stringify(canonicalizeForFingerprint(rest));
 }
 
 function mergeById<T extends { id: string }>(cloudItems: T[] = [], localItems: T[] = []): T[] {

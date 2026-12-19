@@ -12,8 +12,7 @@ import {
 import {
   getFirestore,
   initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
+  memoryLocalCache,
   doc,
   onSnapshot,
   setDoc,
@@ -28,7 +27,8 @@ import { getLedgerFingerprint, validateAndSanitizeAppData } from './utils/storag
 // Initialize Firebase App
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 
-// Initialize Firestore with exact Database ID + resilient auto-detected long polling for mobile networks
+// Use memoryLocalCache (local persistence is already managed reliably via localStorage + snapshots)
+// to prevent IndexedDB multi-tab lease deadlocks inside iframes and suspended mobile PWA tabs.
 function createFirestoreInstance(): Firestore {
   const dbId = firebaseConfig.firestoreDatabaseId || undefined;
   try {
@@ -36,9 +36,7 @@ function createFirestoreInstance(): Firestore {
       app,
       {
         experimentalAutoDetectLongPolling: true,
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
+        localCache: memoryLocalCache(),
       },
       dbId
     );
@@ -61,10 +59,79 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const AUTHORIZED_OWNER_EMAIL = 'juwel199431@gmail.com';
 const LEDGER_DOC_ID = 'main';
 const MAX_PAYLOAD_BYTES = 980000; // Strict boundary matching firebase-blueprint.json
+const PULL_TIMEOUT_MS = 12000;
+const PUSH_TIMEOUT_MS = 15000;
+const TEST_TIMEOUT_MS = 8000;
 
 let lastCloudFingerprint: string | null = null;
 let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
 let isInitialSyncCompleted = false;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, ms);
+    promise.then(
+      (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+function getUtf8ByteLength(text: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(text).length;
+  }
+  return text.length * 3;
+}
+
+export function getReadableCloudErrorMessage(err: unknown, lang: 'bn' | 'en' = 'bn'): string {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  let inner = raw;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.error === 'string') {
+      inner = parsed.error;
+    }
+  } catch {
+    // plain error string
+  }
+
+  const lower = inner.toLowerCase();
+  if (lower.includes('timeout') || lower.includes('সময়') || lower.includes('সময়')) {
+    return lang === 'bn'
+      ? 'সার্ভারে সংযোগ করতে সময় বেশি লাগছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+      : 'Cloud sync timed out. Please check your internet connection and retry.';
+  }
+  if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+    return lang === 'bn'
+      ? 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। লোকাল সেভ চালু আছে—নেট ঠিক হলে আবার সিঙ্ক করুন।'
+      : 'Network unavailable. Local changes are saved—retry when online.';
+  }
+  if (lower.includes('quota')) {
+    return lang === 'bn'
+      ? 'আজকের ফ্রি ক্লাউড সিঙ্ক লিমিট শেষ হয়েছে। আগামীকাল পুনরায় চালু হবে।'
+      : 'Daily free Firestore quota exceeded. Quota resets tomorrow (midnight Pacific).';
+  }
+  if (lower.includes('permission') || lower.includes('insufficient')) {
+    return lang === 'bn'
+      ? 'ক্লাউড অ্যাক্সেস অনুমতি পাওয়া যায়নি। অনুগ্রহ করে পুনরায় Google অ্যাকাউন্টে সাইন-ইন করুন।'
+      : 'Permission denied. Please sign in again with the authorized Google account.';
+  }
+  if (lower.includes('1mb') || lower.includes('exceeds')) {
+    return lang === 'bn'
+      ? 'হিসাবের ডাটা আকার ক্লাউড সীমার (1MB) বেশি হয়ে গেছে। পুরোনো ব্যাকআপ সংরক্ষণ করুন।'
+      : 'Ledger payload exceeds the 1MB Firestore document limit.';
+  }
+  return inner || (lang === 'bn' ? 'ক্লাউড সিঙ্ক ব্যর্থ হয়েছে। আবার চেষ্টা করুন।' : 'Cloud sync failed.');
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -130,7 +197,11 @@ export function handleFirestoreError(
 // Validate connection to Firestore on boot
 async function testConnection() {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await withTimeout(
+      getDocFromServer(doc(db, 'test', 'connection')),
+      TEST_TIMEOUT_MS,
+      'Connection check timed out'
+    );
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.error('Please check your Firebase configuration.');
@@ -216,7 +287,11 @@ export async function pullCloudLedgerFromServer(): Promise<{
   const path = `financialLedgers/${LEDGER_DOC_ID}`;
   try {
     const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
-    const serverSnap = await getDocFromServer(ledgerRef);
+    const serverSnap = await withTimeout(
+      getDocFromServer(ledgerRef),
+      PULL_TIMEOUT_MS,
+      'Cloud sync read timeout'
+    );
 
     if (!serverSnap.exists()) {
       isInitialSyncCompleted = true;
@@ -268,7 +343,11 @@ export function subscribeToCloudLedger(
           // otherwise a mobile device starting offline/stale could overwrite the cloud ledger!
           if (docSnap.metadata.fromCache) {
             try {
-              const serverSnap = await getDocFromServer(ledgerRef);
+              const serverSnap = await withTimeout(
+                getDocFromServer(ledgerRef),
+                PULL_TIMEOUT_MS,
+                'Cloud sync check timeout'
+              );
               if (isDisposed) return;
               if (serverSnap.exists()) {
                 isInitialSyncCompleted = true;
@@ -366,23 +445,27 @@ export async function pushToCloudLedgerNow(
     }
 
     const payloadString = JSON.stringify(data);
-    if (payloadString.length > MAX_PAYLOAD_BYTES) {
+    if (getUtf8ByteLength(payloadString) > MAX_PAYLOAD_BYTES) {
       throw new Error('Cloud ledger payload exceeds 1MB Firestore document limit.');
     }
 
     lastCloudFingerprint = fingerprint;
     const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
 
-    await setDoc(
-      ledgerRef,
-      {
-        ledgerId: LEDGER_DOC_ID,
-        ownerUid: user.uid,
-        ownerEmail: user.email,
-        payload: payloadString,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
+    await withTimeout(
+      setDoc(
+        ledgerRef,
+        {
+          ledgerId: LEDGER_DOC_ID,
+          ownerUid: user.uid,
+          ownerEmail: user.email,
+          payload: payloadString,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      ),
+      PUSH_TIMEOUT_MS,
+      'Cloud sync write timeout'
     );
 
     return new Date();
@@ -427,5 +510,5 @@ export function pushToCloudLedger(
         onError(err instanceof Error ? err : new Error(String(err)));
       }
     }
-  }, force ? 50 : 450);
+  }, force ? 50 : 1200);
 }
