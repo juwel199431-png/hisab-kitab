@@ -57,6 +57,12 @@ const MainAppContent: React.FC = () => {
   const [isSigningInQuick, setIsSigningInQuick] = React.useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
+  React.useEffect(() => {
+    if (cloudSyncError) {
+      setIsSyncBannerDismissed(false);
+    }
+  }, [cloudSyncError]);
+
   const handleQuickCloudSignIn = async () => {
     setIsSigningInQuick(true);
     try {
@@ -132,7 +138,7 @@ const MainAppContent: React.FC = () => {
                 <button
                   type="button"
                   disabled={isCloudSyncing}
-                  onClick={() => syncWithCloudNow()}
+                  onClick={() => syncWithCloudNow(true)}
                   className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
                 >
                   <RefreshCw className={`w-3 h-3 ${isCloudSyncing ? 'animate-spin' : ''}`} />

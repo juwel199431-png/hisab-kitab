@@ -35,7 +35,7 @@ function createFirestoreInstance(): Firestore {
     return initializeFirestore(
       app,
       {
-        experimentalAutoDetectLongPolling: true,
+        experimentalForceLongPolling: true,
         localCache: memoryLocalCache(),
       },
       dbId
@@ -59,8 +59,8 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const AUTHORIZED_OWNER_EMAIL = 'juwel199431@gmail.com';
 const LEDGER_DOC_ID = 'main';
 const MAX_PAYLOAD_BYTES = 980000; // Strict boundary matching firebase-blueprint.json
-const PULL_TIMEOUT_MS = 12000;
-const PUSH_TIMEOUT_MS = 15000;
+const PULL_TIMEOUT_MS = 10000;
+const PUSH_TIMEOUT_MS = 12000;
 const TEST_TIMEOUT_MS = 8000;
 
 let lastCloudFingerprint: string | null = null;
@@ -439,13 +439,17 @@ export async function pushToCloudLedgerNow(
   const prevFingerprint = lastCloudFingerprint;
 
   try {
-    const fingerprint = getLedgerFingerprint(data);
+    const rawJson = JSON.stringify(data);
+    const sanitized = validateAndSanitizeAppData(JSON.parse(rawJson)) || data;
+    const fingerprint = getLedgerFingerprint(sanitized);
     if (fingerprint === lastCloudFingerprint && !force) {
       return null;
     }
 
-    const payloadString = JSON.stringify(data);
-    if (getUtf8ByteLength(payloadString) > MAX_PAYLOAD_BYTES) {
+    const payloadString = JSON.stringify(sanitized);
+    const byteLength = getUtf8ByteLength(payloadString);
+    if (byteLength > MAX_PAYLOAD_BYTES) {
+      console.warn(`Cloud ledger payload exceeds limit: ${byteLength} bytes`);
       throw new Error('Cloud ledger payload exceeds 1MB Firestore document limit.');
     }
 

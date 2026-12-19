@@ -33,6 +33,7 @@ export const BackupRestoreModal: React.FC = () => {
     isCloudOwnerVerified,
     cloudUser,
     isCloudSyncing,
+    cloudSyncError,
     hasPendingLocalSync,
     lastCloudSyncTime,
     syncWithCloudNow,
@@ -325,13 +326,24 @@ export const BackupRestoreModal: React.FC = () => {
                 type="button"
                 disabled={isCloudSyncing}
                 onClick={async () => {
-                  await syncWithCloudNow();
-                  setSuccessMsg(
-                    lang === 'bn'
-                      ? 'সার্ভারের সাথে সর্বশেষ হিসাব সফলভাবে সিঙ্ক হয়েছে!'
-                      : 'Synced latest ledger with cloud server!'
-                  );
-                  setTimeout(() => setSuccessMsg(''), 3000);
+                  setErrorMsg('');
+                  setSuccessMsg('');
+                  const ok = await syncWithCloudNow(true);
+                  if (ok) {
+                    setSuccessMsg(
+                      lang === 'bn'
+                        ? 'সার্ভারের সাথে সর্বশেষ হিসাব সফলভাবে সিঙ্ক হয়েছে!'
+                        : 'Synced latest ledger with cloud server!'
+                    );
+                    setTimeout(() => setSuccessMsg(''), 3000);
+                  } else {
+                    setErrorMsg(
+                      cloudSyncError ||
+                        (lang === 'bn'
+                          ? 'সিঙ্ক সম্পন্ন করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+                          : 'Cloud sync failed. Please check your connection and try again.')
+                    );
+                  }
                 }}
                 className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-bold text-[11px] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
               >

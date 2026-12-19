@@ -360,7 +360,7 @@ interface FinanceContextType {
   hasPendingLocalSync: boolean;
   lastCloudSyncTime: Date | null;
   forcePushToCloud: () => void;
-  syncWithCloudNow: () => Promise<void>;
+  syncWithCloudNow: (isManual?: boolean) => Promise<boolean>;
 }
 
 const FinanceContext = createContext<FinanceContextType | undefined>(undefined);
@@ -581,6 +581,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const isApplyingRemoteRef = useRef<boolean>(false);
   const isInitialCloudReadyRef = useRef<boolean>(false);
   const syncInFlightRef = useRef<boolean>(false);
+  const autoSyncFailedRef = useRef<boolean>(false);
   const lastAutoSyncTriggerMsRef = useRef<number>(0);
 
   useEffect(() => {
@@ -626,60 +627,110 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [markLocalPending]
   );
 
-  const syncWithCloudNow = useCallback(async () => {
-    if (!isAuthorizedCloudOwner(cloudUserRef.current)) {
-      return;
-    }
-    if (syncInFlightRef.current) {
-      return;
-    }
-
-    syncInFlightRef.current = true;
-    setIsCloudSyncing(true);
-    setCloudSyncError(null);
-
-    try {
-      const hasPending = getPendingCloudSync();
-      const serverState = await pullCloudLedgerFromServer();
-      isInitialCloudReadyRef.current = true;
-
-      if (hasPending) {
-        const localData = latestDataRef.current;
-        const targetData =
-          serverState.exists &&
-          serverState.data &&
-          getLedgerFingerprint(serverState.data) !== getLedgerFingerprint(localData)
-            ? mergeAppData(serverState.data, localData)
-            : localData;
-
-        if (targetData !== localData) {
-          isApplyingRemoteRef.current = true;
-          setData(targetData);
-          saveData(targetData);
-        }
-
-        const uploadedAt = await pushToCloudLedgerNow(targetData, true);
-        if (getLedgerFingerprint(latestDataRef.current) === getLedgerFingerprint(targetData)) {
-          markLocalPending(false);
-        }
-        setIsCloudSynced(true);
-        setLastCloudSyncTime(uploadedAt || serverState.syncTime || new Date());
-      } else if (serverState.exists && serverState.data) {
-        applyRemoteCloudData(serverState.data, serverState.syncTime || new Date());
-      } else if (!serverState.exists) {
-        const uploadedAt = await pushToCloudLedgerNow(latestDataRef.current, true);
-        markLocalPending(false);
-        setIsCloudSynced(true);
-        setLastCloudSyncTime(uploadedAt || new Date());
+  const syncWithCloudNow = useCallback(
+    async (isManual: boolean = false): Promise<boolean> => {
+      if (!isAuthorizedCloudOwner(cloudUserRef.current)) {
+        return false;
       }
-    } catch (err: any) {
-      setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
-      setIsCloudSynced(false);
-    } finally {
+      if (syncInFlightRef.current) {
+        return false;
+      }
+
+      if (isManual) {
+        autoSyncFailedRef.current = false;
+      }
+
+      syncInFlightRef.current = true;
+      setIsCloudSyncing(true);
+      setCloudSyncError(null);
+
+      try {
+        const hasPending = getPendingCloudSync();
+        const serverState = await pullCloudLedgerFromServer();
+        isInitialCloudReadyRef.current = true;
+
+        if (hasPending) {
+          const localData = latestDataRef.current;
+          const targetData =
+            serverState.exists &&
+            serverState.data &&
+            getLedgerFingerprint(serverState.data) !== getLedgerFingerprint(localData)
+              ? mergeAppData(serverState.data, localData)
+              : localData;
+          const targetFp = getLedgerFingerprint(targetData);
+
+          if (targetData !== localData) {
+            isApplyingRemoteRef.current = true;
+            latestDataRef.current = targetData;
+            setData(targetData);
+            saveData(targetData);
+          }
+
+          const uploadedAt = await pushToCloudLedgerNow(targetData, true);
+          if (!uploadedAt) {
+            throw new Error(
+              langRef.current === 'bn'
+                ? 'সার্ভারে ডাটা পাঠানো সম্ভব হয়নি। আবার চেষ্টা করুন।'
+                : 'Could not upload ledger to server. Please retry.'
+            );
+          }
+          if (getLedgerFingerprint(latestDataRef.current) === targetFp) {
+            markLocalPending(false);
+          }
+          autoSyncFailedRef.current = false;
+          setIsCloudSynced(true);
+          setLastCloudSyncTime(uploadedAt);
+          return true;
+        } else if (serverState.exists && serverState.data) {
+          applyRemoteCloudData(serverState.data, serverState.syncTime || new Date());
+          autoSyncFailedRef.current = false;
+          return true;
+        } else if (!serverState.exists) {
+          const uploadedAt = await pushToCloudLedgerNow(latestDataRef.current, true);
+          if (!uploadedAt) {
+            throw new Error(
+              langRef.current === 'bn'
+                ? 'সার্ভারে ডাটা পাঠানো সম্ভব হয়নি। আবার চেষ্টা করুন।'
+                : 'Could not upload ledger to server. Please retry.'
+            );
+          }
+          markLocalPending(false);
+          autoSyncFailedRef.current = false;
+          setIsCloudSynced(true);
+          setLastCloudSyncTime(uploadedAt);
+          return true;
+        }
+        return true;
+      } catch (err: any) {
+        autoSyncFailedRef.current = true;
+        setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
+        setIsCloudSynced(false);
+        return false;
+      } finally {
+        syncInFlightRef.current = false;
+        setIsCloudSyncing(false);
+      }
+    },
+    [applyRemoteCloudData, markLocalPending]
+  );
+
+  // Hard UI watchdog so the Syncing spinner can never stay stuck indefinitely under any condition
+  useEffect(() => {
+    if (!isCloudSyncing) return;
+    const watchdog = window.setTimeout(() => {
       syncInFlightRef.current = false;
+      autoSyncFailedRef.current = true;
       setIsCloudSyncing(false);
-    }
-  }, [applyRemoteCloudData, markLocalPending]);
+      setIsCloudSynced(false);
+      setCloudSyncError((prev) =>
+        prev ||
+        (langRef.current === 'bn'
+          ? 'সিঙ্ক করতে সময় বেশি লাগছে। ইন্টারনেট সংযোগ দেখে আবার সিঙ্ক বাটনে চাপ দিন।'
+          : 'Sync took too long. Check your connection and click Retry.')
+      );
+    }, 16000);
+    return () => window.clearTimeout(watchdog);
+  }, [isCloudSyncing]);
 
   const handleIncomingCloudSnapshot = useCallback(
     (cloudData: AppData, syncTime: Date) => {
@@ -689,18 +740,26 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const localData = latestDataRef.current;
         if (getLedgerFingerprint(cloudData) === getLedgerFingerprint(localData)) {
           applyRemoteCloudData(cloudData, syncTime);
+          autoSyncFailedRef.current = false;
           syncInFlightRef.current = false;
           setIsCloudSyncing(false);
           return;
         }
-        // Defer write/merge outside onSnapshot via guarded syncWithCloudNow
-        if (!syncInFlightRef.current) {
-          void syncWithCloudNow();
+        // Only auto-attempt merge/push once; after any failure, wait for manual retry to avoid loops
+        const now = Date.now();
+        if (
+          !syncInFlightRef.current &&
+          !autoSyncFailedRef.current &&
+          now - lastAutoSyncTriggerMsRef.current > 15000
+        ) {
+          lastAutoSyncTriggerMsRef.current = now;
+          void syncWithCloudNow(false);
         }
         return;
       }
 
       applyRemoteCloudData(cloudData, syncTime);
+      autoSyncFailedRef.current = false;
       syncInFlightRef.current = false;
       setIsCloudSyncing(false);
     },
@@ -745,10 +804,12 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         try {
           const uploadedAt = await pushToCloudLedgerNow(latestDataRef.current, true);
           markLocalPending(false);
+          autoSyncFailedRef.current = false;
           setCloudSyncError(null);
           setIsCloudSynced(true);
           setLastCloudSyncTime(uploadedAt || new Date());
         } catch (err: any) {
+          autoSyncFailedRef.current = true;
           setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
         } finally {
           syncInFlightRef.current = false;
@@ -756,6 +817,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       },
       (err) => {
+        autoSyncFailedRef.current = true;
         setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
         setIsCloudSynced(false);
         syncInFlightRef.current = false;
@@ -764,16 +826,18 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
 
     // Run one-time sync only if local changes are pending; otherwise onSnapshot delivers live data without double-fetching
-    if (getPendingCloudSync()) {
-      void syncWithCloudNow();
+    if (getPendingCloudSync() && !autoSyncFailedRef.current) {
+      lastAutoSyncTriggerMsRef.current = Date.now();
+      void syncWithCloudNow(false);
     }
 
     const triggerResyncIfNeeded = () => {
       if (!getPendingCloudSync()) return;
       const now = Date.now();
-      if (now - lastAutoSyncTriggerMsRef.current < 5000) return;
+      if (now - lastAutoSyncTriggerMsRef.current < 15000) return;
+      autoSyncFailedRef.current = false;
       lastAutoSyncTriggerMsRef.current = now;
-      void syncWithCloudNow();
+      void syncWithCloudNow(false);
     };
 
     const handleOnline = () => {
@@ -812,6 +876,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         data,
         false,
         (err) => {
+          autoSyncFailedRef.current = true;
           setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
           setIsCloudSynced(false);
         },
@@ -819,6 +884,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           if (getLedgerFingerprint(latestDataRef.current) === snapshotFingerprint) {
             markLocalPending(false);
           }
+          autoSyncFailedRef.current = false;
           setCloudSyncError(null);
           setIsCloudSynced(true);
           setLastCloudSyncTime(syncTime);
@@ -859,7 +925,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCloudSyncError('ক্লাউড সিঙ্ক করতে আপনার অনুমোদিত Google অ্যাকাউন্টে সাইন-ইন করুন।');
       return;
     }
-    syncWithCloudNow();
+    void syncWithCloudNow(true);
   };
 
   const setLang = (newLang: 'bn' | 'en') => {

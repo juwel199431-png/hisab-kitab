@@ -83,9 +83,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
       return;
     }
     if (isCloudSyncing) return;
-    await syncWithCloudNow();
-    setJustSynced(true);
-    setTimeout(() => setJustSynced(false), 2000);
+    const ok = await syncWithCloudNow(true);
+    if (ok) {
+      setJustSynced(true);
+      setTimeout(() => setJustSynced(false), 2000);
+    }
   };
 
   const hasUnreadOverdueAlerts = smartAlerts.some((a) => a.isOverdue && !isAlertSeen(a.id, true));
