@@ -15,9 +15,7 @@ import {
   memoryLocalCache,
   doc,
   onSnapshot,
-  setDoc,
   getDocFromServer,
-  serverTimestamp,
   Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
@@ -59,9 +57,17 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const AUTHORIZED_OWNER_EMAIL = 'juwel199431@gmail.com';
 const LEDGER_DOC_ID = 'main';
 const MAX_PAYLOAD_BYTES = 980000; // Strict boundary matching firebase-blueprint.json
-const PULL_TIMEOUT_MS = 10000;
+const PULL_TIMEOUT_MS = 12000;
 const PUSH_TIMEOUT_MS = 12000;
 const TEST_TIMEOUT_MS = 8000;
+export const FIRESTORE_QUOTA_UPGRADE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/data?openUpgradeDialog=true`;
+
+const FIRESTORE_REST_DB_ROOT = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${encodeURIComponent(
+  firebaseConfig.firestoreDatabaseId || '(default)'
+)}/documents`;
+const FIRESTORE_DOC_RESOURCE_NAME = `projects/${firebaseConfig.projectId}/databases/${
+  firebaseConfig.firestoreDatabaseId || '(default)'
+}/documents/financialLedgers/${LEDGER_DOC_ID}`;
 
 let lastCloudFingerprint: string | null = null;
 let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -92,6 +98,24 @@ function getUtf8ByteLength(text: string): number {
   return text.length * 3;
 }
 
+export function getCloudErrorDetail(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.error === 'string') {
+      const op = parsed.operationType ? String(parsed.operationType).toUpperCase() : 'OP';
+      const path = parsed.path ? ` (${parsed.path})` : '';
+      const email = parsed.authInfo?.email ? ` · ${parsed.authInfo.email}` : '';
+      const verified =
+        parsed.authInfo?.emailVerified === false ? ' · emailUnverified' : '';
+      return `${op}${path}: ${parsed.error}${email}${verified}`;
+    }
+  } catch {
+    // plain error string
+  }
+  return raw || 'Unknown sync error';
+}
+
 export function getReadableCloudErrorMessage(err: unknown, lang: 'bn' | 'en' = 'bn'): string {
   const raw = err instanceof Error ? err.message : String(err ?? '');
   let inner = raw;
@@ -105,6 +129,16 @@ export function getReadableCloudErrorMessage(err: unknown, lang: 'bn' | 'en' = '
   }
 
   const lower = inner.toLowerCase();
+  if (lower.includes('read timeout')) {
+    return lang === 'bn'
+      ? 'সার্ভার থেকে ডাটা পড়তে সময় বেশি লাগছে (Read Timeout)। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+      : 'Cloud read timed out. Please check your connection and retry.';
+  }
+  if (lower.includes('write timeout')) {
+    return lang === 'bn'
+      ? 'সার্ভারে ডাটা পাঠাতে সময় বেশি লাগছে (Write Timeout)। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
+      : 'Cloud write timed out. Please check your connection and retry.';
+  }
   if (lower.includes('timeout') || lower.includes('সময়') || lower.includes('সময়')) {
     return lang === 'bn'
       ? 'সার্ভারে সংযোগ করতে সময় বেশি লাগছে। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
@@ -112,18 +146,23 @@ export function getReadableCloudErrorMessage(err: unknown, lang: 'bn' | 'en' = '
   }
   if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
     return lang === 'bn'
-      ? 'ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না। লোকাল সেভ চালু আছে—নেট ঠিক হলে আবার সিঙ্ক করুন।'
-      : 'Network unavailable. Local changes are saved—retry when online.';
+      ? 'ইন্টারনেট বা সার্ভার সংযোগ পাওয়া যাচ্ছে না। লোকাল সেভ চালু আছে—পরে আবার সিঙ্ক করুন।'
+      : 'Network/server unavailable. Local changes are saved—retry when online.';
   }
-  if (lower.includes('quota')) {
+  if (
+    lower.includes('quota') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('resource-exhausted') ||
+    lower.includes('429')
+  ) {
     return lang === 'bn'
-      ? 'আজকের ফ্রি ক্লাউড সিঙ্ক লিমিট শেষ হয়েছে। আগামীকাল পুনরায় চালু হবে।'
-      : 'Daily free Firestore quota exceeded. Quota resets tomorrow (midnight Pacific).';
+      ? 'আজকের ফ্রি ক্লাউড রাইট লিমিট (Daily Free Write Quota) শেষ হয়ে গেছে। আপনার সব নতুন হিসাব এই ডিভাইসে (লোকালে) নিরাপদভাবে সেভ আছে। লিমিটটি আগামীকাল (Midnight Pacific) স্বয়ংক্রিয়ভাবে রিসেট হবে।'
+      : 'Daily free Firestore write quota exceeded. All new changes are safely saved locally on this device and the quota resets automatically tomorrow (midnight Pacific).';
   }
   if (lower.includes('permission') || lower.includes('insufficient')) {
     return lang === 'bn'
-      ? 'ক্লাউড অ্যাক্সেস অনুমতি পাওয়া যায়নি। অনুগ্রহ করে পুনরায় Google অ্যাকাউন্টে সাইন-ইন করুন।'
-      : 'Permission denied. Please sign in again with the authorized Google account.';
+      ? 'ক্লাউড অ্যাক্সেস অনুমতি (Permission Denied) পাওয়া যায়নি। অনুগ্রহ করে সাইন-আউট করে আবার Google অ্যাকাউন্টে সাইন-ইন করুন।'
+      : 'Permission denied. Please sign out and sign in again with the authorized Google account.';
   }
   if (lower.includes('1mb') || lower.includes('exceeds')) {
     return lang === 'bn'
@@ -164,8 +203,13 @@ export function buildFirestoreError(
   operationType: OperationType,
   path: string | null
 ): Error {
+  const errCode =
+    error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+      ? `[${(error as { code: string }).code}] `
+      : '';
+  const errMsg = error instanceof Error ? error.message : String(error);
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
+    error: `${errCode}${errMsg}`,
     authInfo: {
       userId: auth.currentUser?.uid,
       email: auth.currentUser?.email,
@@ -271,8 +315,73 @@ function parseSnapshotPayload(rawDoc: Record<string, unknown> | undefined): {
   return { data: null, syncTime };
 }
 
+async function fetchWithAbortTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  timeoutMessage: string
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error(timeoutMessage);
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+async function parseFirestoreRestError(res: Response): Promise<Error> {
+  let code = `http-${res.status}`;
+  let message = `Firestore REST error (${res.status})`;
+  try {
+    const body = await res.json();
+    if (body?.error) {
+      if (typeof body.error.status === 'string') {
+        code = body.error.status.toLowerCase();
+      }
+      if (typeof body.error.message === 'string') {
+        message = body.error.message;
+      }
+    }
+  } catch {
+    // ignore JSON parse errors
+  }
+  const err = new Error(message) as Error & { code?: string; status?: number };
+  err.code = code;
+  err.status = res.status;
+  return err;
+}
+
+function parseRestDocumentPayload(rawJson: any): {
+  data: AppData | null;
+  syncTime: Date;
+} {
+  let syncTime = new Date();
+  const ts = rawJson?.fields?.updatedAt?.timestampValue || rawJson?.updateTime;
+  if (typeof ts === 'string') {
+    const parsedDate = new Date(ts);
+    if (!Number.isNaN(parsedDate.getTime())) {
+      syncTime = parsedDate;
+    }
+  }
+
+  const payloadStr = rawJson?.fields?.payload?.stringValue;
+  if (typeof payloadStr === 'string') {
+    const parsedRaw = JSON.parse(payloadStr);
+    const validated = validateAndSanitizeAppData(parsedRaw);
+    return { data: validated, syncTime };
+  }
+  return { data: null, syncTime };
+}
+
 /**
- * Fetches the authoritative cloud ledger directly from the Firestore server (bypassing local cache).
+ * Fetches the authoritative cloud ledger directly from the Firestore server via REST
+ * (so quota/permission/network errors surface immediately instead of stalling on SDK backoff).
  */
 export async function pullCloudLedgerFromServer(): Promise<{
   exists: boolean;
@@ -280,25 +389,64 @@ export async function pullCloudLedgerFromServer(): Promise<{
   syncTime: Date | null;
 }> {
   const currentUser = auth.currentUser;
-  if (!isAuthorizedCloudOwner(currentUser)) {
+  if (!isAuthorizedCloudOwner(currentUser) || !currentUser) {
     throw new Error('ক্লাউড সিঙ্ক করতে আপনার অনুমোদিত Google অ্যাকাউন্টে সাইন-ইন করুন।');
   }
 
   const path = `financialLedgers/${LEDGER_DOC_ID}`;
+  const url = `${FIRESTORE_REST_DB_ROOT}/${path}`;
+
   try {
-    const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
-    const serverSnap = await withTimeout(
-      getDocFromServer(ledgerRef),
+    let token = await withTimeout(
+      currentUser.getIdToken(),
+      TEST_TIMEOUT_MS,
+      'Cloud sync auth token timeout'
+    );
+
+    let res = await fetchWithAbortTimeout(
+      url,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: 'no-store',
+      },
       PULL_TIMEOUT_MS,
       'Cloud sync read timeout'
     );
 
-    if (!serverSnap.exists()) {
+    if (res.status === 401) {
+      token = await withTimeout(
+        currentUser.getIdToken(true),
+        TEST_TIMEOUT_MS,
+        'Cloud sync auth token timeout'
+      );
+      res = await fetchWithAbortTimeout(
+        url,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          cache: 'no-store',
+        },
+        PULL_TIMEOUT_MS,
+        'Cloud sync read timeout'
+      );
+    }
+
+    if (res.status === 404) {
       isInitialSyncCompleted = true;
       return { exists: false, data: null, syncTime: null };
     }
 
-    const { data: validated, syncTime } = parseSnapshotPayload(serverSnap.data());
+    if (!res.ok) {
+      throw await parseFirestoreRestError(res);
+    }
+
+    const docJson = await res.json();
+    const { data: validated, syncTime } = parseRestDocumentPayload(docJson);
     isInitialSyncCompleted = true;
 
     if (validated) {
@@ -343,25 +491,16 @@ export function subscribeToCloudLedger(
           // otherwise a mobile device starting offline/stale could overwrite the cloud ledger!
           if (docSnap.metadata.fromCache) {
             try {
-              const serverSnap = await withTimeout(
-                getDocFromServer(ledgerRef),
-                PULL_TIMEOUT_MS,
-                'Cloud sync check timeout'
-              );
+              const serverState = await pullCloudLedgerFromServer();
               if (isDisposed) return;
-              if (serverSnap.exists()) {
+              if (serverState.exists) {
                 isInitialSyncCompleted = true;
-                try {
-                  const { data: validated, syncTime } = parseSnapshotPayload(serverSnap.data());
-                  if (validated) {
-                    const fp = getLedgerFingerprint(validated);
-                    if (fp !== lastCloudFingerprint) {
-                      lastCloudFingerprint = fp;
-                      onDataReceived(validated, syncTime);
-                    }
+                if (serverState.data) {
+                  const fp = getLedgerFingerprint(serverState.data);
+                  if (fp !== lastCloudFingerprint) {
+                    lastCloudFingerprint = fp;
+                    onDataReceived(serverState.data, serverState.syncTime || new Date());
                   }
-                } catch (parseErr) {
-                  console.error('Failed to parse server ledger payload:', parseErr);
                 }
                 return;
               }
@@ -449,28 +588,80 @@ export async function pushToCloudLedgerNow(
     const payloadString = JSON.stringify(sanitized);
     const byteLength = getUtf8ByteLength(payloadString);
     if (byteLength > MAX_PAYLOAD_BYTES) {
+      const kb = Math.round(byteLength / 1024);
       console.warn(`Cloud ledger payload exceeds limit: ${byteLength} bytes`);
-      throw new Error('Cloud ledger payload exceeds 1MB Firestore document limit.');
+      throw new Error(`Cloud ledger payload exceeds 1MB Firestore document limit (${kb} KB).`);
     }
 
     lastCloudFingerprint = fingerprint;
-    const ledgerRef = doc(db, 'financialLedgers', LEDGER_DOC_ID);
 
-    await withTimeout(
-      setDoc(
-        ledgerRef,
+    const commitUrl = `${FIRESTORE_REST_DB_ROOT}:commit`;
+    const commitBody = JSON.stringify({
+      writes: [
         {
-          ledgerId: LEDGER_DOC_ID,
-          ownerUid: user.uid,
-          ownerEmail: user.email,
-          payload: payloadString,
-          updatedAt: serverTimestamp(),
+          update: {
+            name: FIRESTORE_DOC_RESOURCE_NAME,
+            fields: {
+              ledgerId: { stringValue: LEDGER_DOC_ID },
+              ownerUid: { stringValue: user.uid },
+              ownerEmail: { stringValue: user.email },
+              payload: { stringValue: payloadString },
+            },
+          },
+          updateTransforms: [
+            {
+              fieldPath: 'updatedAt',
+              setToServerValue: 'REQUEST_TIME',
+            },
+          ],
         },
-        { merge: true }
-      ),
+      ],
+    });
+
+    let token = await withTimeout(
+      user.getIdToken(),
+      TEST_TIMEOUT_MS,
+      'Cloud sync auth token timeout'
+    );
+
+    let res = await fetchWithAbortTimeout(
+      commitUrl,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: commitBody,
+      },
       PUSH_TIMEOUT_MS,
       'Cloud sync write timeout'
     );
+
+    if (res.status === 401) {
+      token = await withTimeout(
+        user.getIdToken(true),
+        TEST_TIMEOUT_MS,
+        'Cloud sync auth token timeout'
+      );
+      res = await fetchWithAbortTimeout(
+        commitUrl,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: commitBody,
+        },
+        PUSH_TIMEOUT_MS,
+        'Cloud sync write timeout'
+      );
+    }
+
+    if (!res.ok) {
+      throw await parseFirestoreRestError(res);
+    }
 
     return new Date();
   } catch (err) {

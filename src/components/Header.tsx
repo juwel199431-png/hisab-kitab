@@ -16,6 +16,10 @@ import {
   RefreshCw,
   Menu,
   Search,
+  AlertTriangle,
+  Copy,
+  Check,
+  LogOut,
 } from 'lucide-react';
 import { LiveGreetingClock } from './Common/LiveGreetingClock';
 import { NAV_SECTION_ITEMS } from './Layout/Sidebar';
@@ -45,11 +49,13 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
     isCloudOwnerVerified,
     isCloudAuthLoading,
     cloudSyncError,
+    cloudSyncErrorDetail,
     isCloudSynced,
     isCloudSyncing,
     hasPendingLocalSync,
     lastCloudSyncTime,
     syncWithCloudNow,
+    signOutFromCloud,
     setIsWelcomeIntroOpen,
     setIsThemeModalOpen,
     themePrefs,
@@ -57,7 +63,10 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
 
   const [justSynced, setJustSynced] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSyncErrOpen, setIsSyncErrOpen] = useState(false);
+  const [copiedErr, setCopiedErr] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const syncErrRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isMenuOpen) return;
@@ -77,9 +86,37 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
     };
   }, [isMenuOpen]);
 
+  useEffect(() => {
+    if (!isSyncErrOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (syncErrRef.current && !syncErrRef.current.contains(e.target as Node)) {
+        setIsSyncErrOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsSyncErrOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [isSyncErrOpen]);
+
+  useEffect(() => {
+    if (!cloudSyncError && isSyncErrOpen) {
+      setIsSyncErrOpen(false);
+    }
+  }, [cloudSyncError, isSyncErrOpen]);
+
   const handleSyncClick = async () => {
     if (!isCloudOwnerVerified) {
       setIsPinModalOpen(true);
+      return;
+    }
+    if (cloudSyncError) {
+      setIsSyncErrOpen((prev) => !prev);
       return;
     }
     if (isCloudSyncing) return;
@@ -87,6 +124,17 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
     if (ok) {
       setJustSynced(true);
       setTimeout(() => setJustSynced(false), 2000);
+    }
+  };
+
+  const handleCopySyncError = async () => {
+    const text = [cloudSyncError, cloudSyncErrorDetail].filter(Boolean).join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedErr(true);
+      setTimeout(() => setCopiedErr(false), 2000);
+    } catch {
+      // ignore clipboard errors
     }
   };
 
@@ -157,10 +205,11 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
 
         {/* Right Zone: Cloud Sync + Utility Controls */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Live Sync Button */}
-          <button
-            onClick={handleSyncClick}
-            disabled={isCloudSyncing}
+          {/* Live Sync Button + Error Popover */}
+          <div className="relative" ref={syncErrRef}>
+            <button
+              onClick={handleSyncClick}
+              disabled={isCloudSyncing}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold rounded-full transition-all border whitespace-nowrap cursor-pointer ${
               isCloudAuthLoading
                 ? 'text-slate-500 dark:text-slate-400 bg-slate-100/80 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/80'
@@ -234,7 +283,72 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
                 </span>
               </>
             )}
-          </button>
+            </button>
+
+            {isSyncErrOpen && cloudSyncError && (
+              <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-rose-200 dark:border-rose-800/80 p-3.5 z-50 text-left space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-bold text-rose-700 dark:text-rose-300">
+                      {lang === 'bn' ? 'ক্লাউড সিঙ্ক ত্রুটি' : 'Cloud Sync Error'}
+                    </p>
+                    <p className="text-[11px] leading-relaxed text-slate-700 dark:text-slate-200 break-words">
+                      {cloudSyncError}
+                    </p>
+                  </div>
+                </div>
+
+                {cloudSyncErrorDetail && (
+                  <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-300 break-all select-all">
+                    {cloudSyncErrorDetail}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <button
+                    type="button"
+                    disabled={isCloudSyncing}
+                    onClick={async () => {
+                      const ok = await syncWithCloudNow(true);
+                      if (ok) {
+                        setIsSyncErrOpen(false);
+                        setJustSynced(true);
+                        setTimeout(() => setJustSynced(false), 2000);
+                      }
+                    }}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3 h-3 ${isCloudSyncing ? 'animate-spin' : ''}`} />
+                    <span>{lang === 'bn' ? 'আবার চেষ্টা করুন' : 'Retry'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopySyncError}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer border border-slate-200 dark:border-slate-700"
+                  >
+                    {copiedErr ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedErr ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'কপি' : 'Copy')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setIsSyncErrOpen(false);
+                      await signOutFromCloud();
+                      setIsPinModalOpen(true);
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer border border-amber-200 dark:border-amber-800/70"
+                    title={lang === 'bn' ? 'সাইন-আউট করে আবার লগইন করুন' : 'Sign out and login again'}
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>{lang === 'bn' ? 'লগইন' : 'Re-login'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Action Utility Cluster */}
           <div className="relative" ref={menuRef}>

@@ -48,6 +48,7 @@ import {
   signOutCloud,
   isAuthorizedCloudOwner,
   getReadableCloudErrorMessage,
+  getCloudErrorDetail,
 } from '../firebase';
 import {
   loadPinSecurityState,
@@ -353,6 +354,7 @@ interface FinanceContextType {
   isCloudOwnerVerified: boolean;
   isCloudAuthLoading: boolean;
   cloudSyncError: string | null;
+  cloudSyncErrorDetail: string | null;
   signInToCloud: () => Promise<void>;
   signOutFromCloud: () => Promise<void>;
   isCloudSynced: boolean;
@@ -569,6 +571,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [isCloudAuthLoading, setIsCloudAuthLoading] = useState<boolean>(true);
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [cloudSyncErrorDetail, setCloudSyncErrorDetail] = useState<string | null>(null);
   const [isCloudSynced, setIsCloudSynced] = useState(false);
   const [isCloudSyncing, setIsCloudSyncing] = useState(false);
   const [hasPendingLocalSync, setHasPendingLocalSync] = useState<boolean>(() => getPendingCloudSync());
@@ -621,6 +624,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       markLocalPending(false);
       setCloudSyncError(null);
+      setCloudSyncErrorDetail(null);
       setIsCloudSynced(true);
       setLastCloudSyncTime(syncTime);
     },
@@ -643,6 +647,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       syncInFlightRef.current = true;
       setIsCloudSyncing(true);
       setCloudSyncError(null);
+      setCloudSyncErrorDetail(null);
 
       try {
         const hasPending = getPendingCloudSync();
@@ -704,6 +709,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       } catch (err: any) {
         autoSyncFailedRef.current = true;
         setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
+        setCloudSyncErrorDetail(getCloudErrorDetail(err));
         setIsCloudSynced(false);
         return false;
       } finally {
@@ -728,7 +734,8 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ? 'সিঙ্ক করতে সময় বেশি লাগছে। ইন্টারনেট সংযোগ দেখে আবার সিঙ্ক বাটনে চাপ দিন।'
           : 'Sync took too long. Check your connection and click Retry.')
       );
-    }, 16000);
+      setCloudSyncErrorDetail((prev) => prev || 'WATCHDOG: Sync exceeded 36s safety limit.');
+    }, 36000);
     return () => window.clearTimeout(watchdog);
   }, [isCloudSyncing]);
 
@@ -806,11 +813,13 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           markLocalPending(false);
           autoSyncFailedRef.current = false;
           setCloudSyncError(null);
+          setCloudSyncErrorDetail(null);
           setIsCloudSynced(true);
           setLastCloudSyncTime(uploadedAt || new Date());
         } catch (err: any) {
           autoSyncFailedRef.current = true;
           setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
+          setCloudSyncErrorDetail(getCloudErrorDetail(err));
         } finally {
           syncInFlightRef.current = false;
           setIsCloudSyncing(false);
@@ -819,6 +828,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
       (err) => {
         autoSyncFailedRef.current = true;
         setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
+        setCloudSyncErrorDetail(getCloudErrorDetail(err));
         setIsCloudSynced(false);
         syncInFlightRef.current = false;
         setIsCloudSyncing(false);
@@ -878,6 +888,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         (err) => {
           autoSyncFailedRef.current = true;
           setCloudSyncError(getReadableCloudErrorMessage(err, langRef.current));
+          setCloudSyncErrorDetail(getCloudErrorDetail(err));
           setIsCloudSynced(false);
         },
         (syncTime) => {
@@ -886,6 +897,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           }
           autoSyncFailedRef.current = false;
           setCloudSyncError(null);
+          setCloudSyncErrorDetail(null);
           setIsCloudSynced(true);
           setLastCloudSyncTime(syncTime);
         }
@@ -895,6 +907,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const signInToCloud = async (): Promise<void> => {
     setCloudSyncError(null);
+    setCloudSyncErrorDetail(null);
     try {
       await signInCloudWithGoogle();
     } catch (err: any) {
@@ -908,6 +921,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
           ? 'সাইন-ইন বাতিল করা হয়েছে।'
           : err?.message || 'গুগল সাইন-ইন সম্পন্ন করা যায়নি।';
       setCloudSyncError(msg);
+      setCloudSyncErrorDetail(err?.code ? `[${err.code}] ${err?.message || msg}` : msg);
       throw new Error(msg);
     }
   };
@@ -918,6 +932,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
     isInitialCloudReadyRef.current = false;
     setIsCloudSynced(false);
     setCloudSyncError(null);
+    setCloudSyncErrorDetail(null);
   };
 
   const forcePushToCloud = () => {
@@ -996,21 +1011,28 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const totalDeposited = deposits.reduce((acc, d) => acc + Number(d.amount || 0), 0);
 
-    const bossTransactions = data.transactions.filter((tx) => {
+    const bossCashTransactions = data.transactions.filter((tx) => {
       if (tx.section !== 'boss-salary') return false;
       if (monthFilter && !tx.date.startsWith(monthFilter)) return false;
+      // Bank Card loans/returns are tracked separately and never affect Cash in Hand
+      if (
+        (tx.bossEntryKind === 'loan_given' || tx.bossEntryKind === 'loan_return') &&
+        tx.bossLoanSource === 'bank_card'
+      ) {
+        return false;
+      }
       return true;
     });
 
-    const totalRegularExpenses = bossTransactions
+    const totalRegularExpenses = bossCashTransactions
       .filter((tx) => tx.type === 'expense' && tx.bossEntryKind !== 'loan_given')
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
-    const totalLoanGiven = bossTransactions
+    const totalLoanGiven = bossCashTransactions
       .filter((tx) => tx.type === 'expense' && tx.bossEntryKind === 'loan_given')
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
-    const totalLoanReturned = bossTransactions
+    const totalLoanReturned = bossCashTransactions
       .filter((tx) => tx.type === 'income')
       .reduce((acc, tx) => acc + Number(tx.amount || 0), 0);
 
@@ -2540,6 +2562,7 @@ export const FinanceProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isCloudOwnerVerified,
         isCloudAuthLoading,
         cloudSyncError,
+        cloudSyncErrorDetail,
         signInToCloud,
         signOutFromCloud,
         isCloudSynced,

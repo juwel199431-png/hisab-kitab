@@ -70,6 +70,7 @@ export interface Transaction {
   paymentStatus?: 'paid' | 'unpaid'; // For Emdad Bhai expense collection tracking
   // Shaker Bhai Salary fund loan tracking (optional, backwards-compatible)
   bossEntryKind?: 'expense' | 'loan_given' | 'loan_return';
+  bossLoanSource?: 'cash' | 'bank_card';
   borrowerName?: string;
   relatedLoanId?: string;
   createdAt: string;

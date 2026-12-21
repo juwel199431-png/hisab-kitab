@@ -47,6 +47,7 @@ const MainAppContent: React.FC = () => {
     isCloudAuthLoading,
     isCloudOwnerVerified,
     cloudSyncError,
+    cloudSyncErrorDetail,
     isCloudSyncing,
     signInToCloud,
     syncWithCloudNow,
@@ -109,13 +110,20 @@ const MainAppContent: React.FC = () => {
               ) : (
                 <Cloud className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               )}
-              <span className="truncate sm:whitespace-normal">
-                {cloudSyncError
-                  ? cloudSyncError
-                  : lang === 'bn'
-                  ? 'মোবাইল ও পিসিতে রিয়েল-টাইমে একই হিসাব দেখতে আপনার Google অ্যাকাউন্ট দিয়ে সিঙ্ক চালু করুন।'
-                  : 'Sign in with Google on this device to keep Mobile & PC balances synced in real time.'}
-              </span>
+              <div className="min-w-0 space-y-0.5">
+                <span className="block whitespace-normal break-words">
+                  {cloudSyncError
+                    ? cloudSyncError
+                    : lang === 'bn'
+                    ? 'মোবাইল ও পিসিতে রিয়েল-টাইমে একই হিসাব দেখতে আপনার Google অ্যাকাউন্ট দিয়ে সিঙ্ক চালু করুন।'
+                    : 'Sign in with Google on this device to keep Mobile & PC balances synced in real time.'}
+                </span>
+                {cloudSyncError && cloudSyncErrorDetail && (
+                  <span className="block font-mono text-[10px] text-rose-700/90 dark:text-rose-300/90 break-all select-all">
+                    {cloudSyncErrorDetail}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">

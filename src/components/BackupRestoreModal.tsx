@@ -34,6 +34,7 @@ export const BackupRestoreModal: React.FC = () => {
     cloudUser,
     isCloudSyncing,
     cloudSyncError,
+    cloudSyncErrorDetail,
     hasPendingLocalSync,
     lastCloudSyncTime,
     syncWithCloudNow,
@@ -338,7 +339,7 @@ export const BackupRestoreModal: React.FC = () => {
                     setTimeout(() => setSuccessMsg(''), 3000);
                   } else {
                     setErrorMsg(
-                      cloudSyncError ||
+                      [cloudSyncError, cloudSyncErrorDetail].filter(Boolean).join(' — ') ||
                         (lang === 'bn'
                           ? 'সিঙ্ক সম্পন্ন করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।'
                           : 'Cloud sync failed. Please check your connection and try again.')

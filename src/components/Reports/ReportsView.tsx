@@ -473,12 +473,23 @@ export const ReportsView: React.FC = () => {
         secNameBn = 'বাংলাদেশের ব্যাংক';
         secNameEn = 'BD Banking';
       } else if (tx.section === 'boss-salary') {
+        const isCardLoan =
+          (tx.bossEntryKind === 'loan_given' || tx.bossEntryKind === 'loan_return') &&
+          tx.bossLoanSource === 'bank_card';
         if (tx.bossEntryKind === 'loan_return') {
-          secNameBn = 'শাকের ভাই ফান্ড (লোন ফেরত)';
-          secNameEn = 'Shaker Bhai Fund (Loan Return)';
+          secNameBn = isCardLoan
+            ? 'শাকের ভাই (ব্যাংক কার্ড লোন ফেরত)'
+            : 'শাকের ভাই ফান্ড (লোন ফেরত)';
+          secNameEn = isCardLoan
+            ? 'Shaker Bhai (Bank Card Loan Return)'
+            : 'Shaker Bhai Fund (Loan Return)';
         } else if (tx.bossEntryKind === 'loan_given') {
-          secNameBn = 'শাকের ভাই ফান্ড (লোন প্রদান)';
-          secNameEn = 'Shaker Bhai Fund (Loan Given)';
+          secNameBn = isCardLoan
+            ? 'শাকের ভাই (ব্যাংক কার্ড লোন প্রদান)'
+            : 'শাকের ভাই ফান্ড (লোন প্রদান)';
+          secNameEn = isCardLoan
+            ? 'Shaker Bhai (Bank Card Loan Given)'
+            : 'Shaker Bhai Fund (Loan Given)';
         } else {
           secNameBn = 'শাকের ভাই খরচ';
           secNameEn = 'Shaker Bhai Expenses';
@@ -987,7 +998,13 @@ export const ReportsView: React.FC = () => {
         .reduce((sum, d) => sum + Number(d.amount || 0), 0);
 
       const priorTx = data.transactions.filter(
-        (t) => t.section === 'boss-salary' && (startDate ? t.date < startDate : false)
+        (t) =>
+          t.section === 'boss-salary' &&
+          (startDate ? t.date < startDate : false) &&
+          !(
+            (t.bossEntryKind === 'loan_given' || t.bossEntryKind === 'loan_return') &&
+            t.bossLoanSource === 'bank_card'
+          )
       );
       const priorLoanReturns = priorTx
         .filter((t) => t.type === 'income')
@@ -1100,6 +1117,12 @@ export const ReportsView: React.FC = () => {
       // Outflows (Expenses & Loans Given) and Inflows (Loan Returns)
       data.transactions.forEach((tx) => {
         if (tx.section !== 'boss-salary') return;
+        if (
+          (tx.bossEntryKind === 'loan_given' || tx.bossEntryKind === 'loan_return') &&
+          tx.bossLoanSource === 'bank_card'
+        ) {
+          return;
+        }
         if (startDate && tx.date < startDate) return;
         if (endDate && tx.date > endDate) return;
 

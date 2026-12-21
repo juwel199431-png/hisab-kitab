@@ -73,6 +73,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
 
   // Boss salary loan specific
   const [bossEntryKind, setBossEntryKind] = useState<'expense' | 'loan_given' | 'loan_return'>('expense');
+  const [bossLoanSource, setBossLoanSource] = useState<'cash' | 'bank_card'>('cash');
 
   // Kuwait loan specific
   const [borrowerName, setBorrowerName] = useState('');
@@ -114,6 +115,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
       setBossEntryKind(
         txItem.bossEntryKind || (txItem.type === 'income' ? 'loan_return' : 'expense')
       );
+      setBossLoanSource(txItem.bossLoanSource === 'bank_card' ? 'bank_card' : 'cash');
     } else if (target.sourceType === 'boss-deposit' && depItem) {
       setDate(depItem.depositDate || '');
       setAmount(depItem.amount ? String(depItem.amount) : '');
@@ -252,6 +254,10 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         note: note.trim() || undefined,
         paymentStatus: txItem.section === 'emdad-expense' ? paymentStatus : txItem.paymentStatus,
         bossEntryKind: txItem.section === 'boss-salary' ? bossEntryKind : txItem.bossEntryKind,
+        bossLoanSource:
+          txItem.section === 'boss-salary' && bossEntryKind !== 'expense'
+            ? bossLoanSource
+            : undefined,
         borrowerName:
           txItem.section === 'boss-salary' && bossEntryKind !== 'expense'
             ? borrowerName.trim()
@@ -507,20 +513,54 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                   </div>
 
                   {bossEntryKind !== 'expense' && (
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
-                        {lang === 'bn' ? 'ব্যক্তির / গ্রহীতার নাম *' : 'Borrower Name *'}
-                      </label>
-                      <div className="relative">
-                        <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-                        <input
-                          type="text"
-                          required
-                          value={borrowerName}
-                          onChange={(e) => setBorrowerName(e.target.value)}
-                          placeholder={lang === 'bn' ? 'যেমন: করিম ভাই' : 'e.g. Karim Bhai'}
-                          className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                        />
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                          {bossEntryKind === 'loan_return'
+                            ? lang === 'bn'
+                              ? 'টাকা কোথায় রিসিভ হয়েছে?'
+                              : 'Received Into'
+                            : lang === 'bn'
+                            ? 'লোন কোথা থেকে দেওয়া হয়েছে?'
+                            : 'Loan Source'}
+                        </label>
+                        <select
+                          value={bossLoanSource}
+                          onChange={(e) => setBossLoanSource(e.target.value as 'cash' | 'bank_card')}
+                          className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        >
+                          <option value="cash">
+                            {lang === 'bn'
+                              ? bossEntryKind === 'loan_return'
+                                ? 'ক্যাশ ইন হ্যান্ড (ক্যাশে যোগ হবে)'
+                                : 'ক্যাশ ইন হ্যান্ড (ক্যাশ থেকে মাইনাস হবে)'
+                              : bossEntryKind === 'loan_return'
+                              ? 'Cash in Hand (adds to Cash)'
+                              : 'Cash in Hand (deducts from Cash)'}
+                          </option>
+                          <option value="bank_card">
+                            {lang === 'bn'
+                              ? 'ব্যাংক কার্ড (ক্যাশের বাইরে — শুধু ট্র্যাকিং)'
+                              : 'Bank Card (outside Cash — tracking only)'}
+                          </option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                          {lang === 'bn' ? 'ব্যক্তির / গ্রহীতার নাম *' : 'Borrower Name *'}
+                        </label>
+                        <div className="relative">
+                          <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                          <input
+                            type="text"
+                            required
+                            value={borrowerName}
+                            onChange={(e) => setBorrowerName(e.target.value)}
+                            placeholder={lang === 'bn' ? 'যেমন: করিম ভাই' : 'e.g. Karim Bhai'}
+                            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                          />
+                        </div>
                       </div>
                     </div>
                   )}
