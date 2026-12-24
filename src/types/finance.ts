@@ -134,6 +134,7 @@ export interface KuwaitReceivableTransaction {
   date: string; // YYYY-MM-DD
   voucherNo?: string;
   note?: string;
+  parentLoanId?: string; // Links 'collect' entry to a specific 'lend' transaction
   createdAt: string;
 }
 
@@ -158,6 +159,7 @@ export interface KuwaitPayableTransaction {
   date: string; // YYYY-MM-DD
   voucherNo?: string;
   note?: string;
+  parentLoanId?: string; // Links 'repay' entry to a specific 'borrow' transaction
   createdAt: string;
 }
 
@@ -203,6 +205,7 @@ export interface BdReceivableTransaction {
   date: string; // YYYY-MM-DD
   voucherNo?: string;
   note?: string;
+  parentLoanId?: string; // Links 'collect' entry to a specific 'lend' transaction
   createdAt: string;
 }
 

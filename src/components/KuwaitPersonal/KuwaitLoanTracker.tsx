@@ -36,6 +36,7 @@ import { KuwaitReceivableBorrower, KuwaitReceivableTransaction } from '../../typ
 import { ReportAuditVoucherModal, AuditReportRow } from '../Reports/ReportAuditVoucherModal';
 import { WhatsAppImageShareModal } from '../Common/WhatsAppImageShareModal';
 import { VoucherData, StatementData } from '../../utils/voucherImageGenerator';
+import { computeIndividualLoans } from '../../utils/loanTracking';
 
 export const KuwaitLoanTracker: React.FC = () => {
   const {
@@ -88,6 +89,7 @@ export const KuwaitLoanTracker: React.FC = () => {
 
   // Form State: Collect / Return
   const [collectBorrowerId, setCollectBorrowerId] = useState('');
+  const [collectParentLoanId, setCollectParentLoanId] = useState('');
   const [collectAmount, setCollectAmount] = useState('');
   const [collectDate, setCollectDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [collectVoucher, setCollectVoucher] = useState('');
@@ -114,6 +116,40 @@ export const KuwaitLoanTracker: React.FC = () => {
       .slice()
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [data.kuwaitReceivableTransactions]);
+
+  // Per-individual-loan computed breakdown (grouped by borrowerId for legacy FIFO compatibility)
+  const individualLoansByBorrower = useMemo(() => {
+    const origins = transactions
+      .filter((tx) => tx.type === 'lend')
+      .map((tx) => ({
+        id: tx.id,
+        groupKey: tx.borrowerId,
+        date: tx.date,
+        createdAt: tx.createdAt || tx.date,
+        amount: Number(tx.amount || 0),
+        tx,
+      }));
+    const repayments = transactions
+      .filter((tx) => tx.type === 'collect')
+      .map((tx) => ({
+        id: tx.id,
+        groupKey: tx.borrowerId,
+        date: tx.date,
+        createdAt: tx.createdAt || tx.date,
+        amount: Number(tx.amount || 0),
+        linkedLoanId: tx.parentLoanId,
+        tx,
+      }));
+
+    const { loans } = computeIndividualLoans(origins, repayments);
+    const map = new Map<string, typeof loans>();
+    for (const loan of loans) {
+      const list = map.get(loan.origin.groupKey) || [];
+      list.push(loan);
+      map.set(loan.origin.groupKey, list);
+    }
+    return map;
+  }, [transactions]);
 
   // Filtered transactions for the ledger table
   const filteredTransactions = useMemo(() => {
@@ -151,16 +187,23 @@ export const KuwaitLoanTracker: React.FC = () => {
   };
 
   // Handle open collect modal
-  const handleOpenCollect = (borrowerId?: string) => {
-    if (borrowerId) {
-      setCollectBorrowerId(borrowerId);
-    } else if (borrowers.length > 0) {
-      setCollectBorrowerId(borrowers[0].id);
-    } else {
+  const handleOpenCollect = (borrowerId?: string, parentLoanId?: string, prefillAmount?: string) => {
+    const chosenBorrower = borrowerId || borrowers[0]?.id || '';
+    if (!chosenBorrower) {
       alert(lang === 'bn' ? 'প্রথমে কাউকে লোন প্রদান এন্ট্রি করুন!' : 'No borrowers found. Please record a loan first.');
       return;
     }
-    setCollectAmount('');
+    setCollectBorrowerId(chosenBorrower);
+    const borrowerLoans = (individualLoansByBorrower.get(chosenBorrower) || []).filter(
+      (l) => l.remaining > 0.0005
+    );
+    const matchedLoan = parentLoanId
+      ? borrowerLoans.find((l) => l.origin.id === parentLoanId)
+      : borrowerLoans.length === 1
+      ? borrowerLoans[0]
+      : undefined;
+    setCollectParentLoanId(matchedLoan?.origin.id || '');
+    setCollectAmount(prefillAmount ?? (matchedLoan ? matchedLoan.remaining.toFixed(3) : ''));
     setCollectDate(new Date().toISOString().split('T')[0]);
     setCollectVoucher(getNextVoucherNo());
     setCollectNote('');
@@ -244,6 +287,10 @@ export const KuwaitLoanTracker: React.FC = () => {
       if (!confirmOver) return;
     }
 
+    const matchedLoan = collectParentLoanId
+      ? (individualLoansByBorrower.get(found.id) || []).find((l) => l.origin.id === collectParentLoanId)
+      : undefined;
+
     addKuwaitReceivableTransaction({
       borrowerId: found.id,
       borrowerName: found.name,
@@ -252,10 +299,18 @@ export const KuwaitLoanTracker: React.FC = () => {
       currency: 'KWD',
       date: collectDate,
       voucherNo: collectVoucher.trim() || undefined,
-      note: collectNote.trim() || undefined,
+      parentLoanId: collectParentLoanId || undefined,
+      note:
+        collectNote.trim() ||
+        (matchedLoan?.origin.tx.note
+          ? lang === 'bn'
+            ? `${matchedLoan.origin.tx.note} — ফেরত`
+            : `Return: ${matchedLoan.origin.tx.note}`
+          : undefined),
     });
 
     setIsCollectModalOpen(false);
+    setCollectParentLoanId('');
     setCollectAmount('');
     setCollectNote('');
   };
@@ -658,12 +713,73 @@ export const KuwaitLoanTracker: React.FC = () => {
                       }`}
                     >
                       <span className="font-bold">
-                        {lang === 'bn' ? 'অবশিষ্ট পাওনা:' : 'Remaining Due:'}
+                        {lang === 'bn' ? 'মোট অবশিষ্ট পাওনা:' : 'Total Remaining:'}
                       </span>
                       <span className="font-mono tabular-nums text-sm font-bold">
                         {bal.remaining.toFixed(3)} KD
                       </span>
                     </div>
+
+                    {/* Individual Loans Breakdown (each loan shown separately) */}
+                    {(individualLoansByBorrower.get(borrower.id) || []).length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
+                          {lang === 'bn'
+                            ? `আলাদা লোনসমূহ (${(individualLoansByBorrower.get(borrower.id) || []).length}):`
+                            : `Individual Loans (${(individualLoansByBorrower.get(borrower.id) || []).length}):`}
+                        </span>
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                          {(individualLoansByBorrower.get(borrower.id) || []).map((loan) => {
+                            const hasDue = loan.remaining > 0.0005;
+                            const reason =
+                              loan.origin.tx.note?.trim() ||
+                              (lang === 'bn' ? 'সাধারণ লোন' : 'General Loan');
+                            return (
+                              <div
+                                key={loan.origin.id}
+                                className={`p-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                                  hasDue
+                                    ? 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                                    : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-800/50 opacity-80'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-800 dark:text-slate-100 truncate" title={reason}>
+                                    {reason}
+                                  </p>
+                                  <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                                    {loan.origin.date} • {loan.given.toFixed(3)} KD
+                                    {loan.returned > 0.0005 && (
+                                      <span className="text-emerald-700 dark:text-emerald-400">
+                                        {' '}({lang === 'bn' ? 'ফেরত' : 'Paid'}: {loan.returned.toFixed(3)})
+                                      </span>
+                                    )}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  {hasDue ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleOpenCollect(borrower.id, loan.origin.id, loan.remaining.toFixed(3))
+                                      }
+                                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] font-mono cursor-pointer transition-colors"
+                                      title={lang === 'bn' ? 'এই নির্দিষ্ট লোনে ফেরত নিন' : 'Collect this specific loan'}
+                                    >
+                                      {loan.remaining.toFixed(3)} ↙
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                      ✓ {lang === 'bn' ? 'পরিশোধ' : 'Paid'}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Quick Action Buttons on Card */}
                     <div className="grid grid-cols-3 gap-1.5 pt-1">
@@ -1202,7 +1318,19 @@ export const KuwaitLoanTracker: React.FC = () => {
                 </label>
                 <select
                   value={collectBorrowerId}
-                  onChange={(e) => setCollectBorrowerId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setCollectBorrowerId(nextId);
+                    const nextLoans = (individualLoansByBorrower.get(nextId) || []).filter(
+                      (l) => l.remaining > 0.0005
+                    );
+                    if (nextLoans.length === 1) {
+                      setCollectParentLoanId(nextLoans[0].origin.id);
+                      setCollectAmount(nextLoans[0].remaining.toFixed(3));
+                    } else {
+                      setCollectParentLoanId('');
+                    }
+                  }}
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-md font-medium focus:outline-hidden focus:ring-2 focus:ring-emerald-500/40"
                 >
                   {borrowers.map((b) => {
@@ -1215,11 +1343,64 @@ export const KuwaitLoanTracker: React.FC = () => {
                   })}
                 </select>
 
+                {/* Specific Individual Loan Selector */}
+                {collectBorrowerId && (individualLoansByBorrower.get(collectBorrowerId) || []).some((l) => l.remaining > 0.0005) && (
+                  <div className="mt-2.5">
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      {lang === 'bn'
+                        ? 'কোন নির্দিষ্ট লোনটি ফেরত নিচ্ছেন?'
+                        : 'Select Specific Loan:'}
+                    </label>
+                    <select
+                      value={collectParentLoanId}
+                      onChange={(e) => {
+                        const chosenLoanId = e.target.value;
+                        setCollectParentLoanId(chosenLoanId);
+                        const foundLoan = (individualLoansByBorrower.get(collectBorrowerId) || []).find(
+                          (l) => l.origin.id === chosenLoanId
+                        );
+                        if (foundLoan) {
+                          setCollectAmount(foundLoan.remaining.toFixed(3));
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-md font-semibold focus:outline-hidden focus:ring-2 focus:ring-emerald-500/40"
+                    >
+                      <option value="">
+                        {lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest loan first) --'}
+                      </option>
+                      {(individualLoansByBorrower.get(collectBorrowerId) || [])
+                        .filter((l) => l.remaining > 0.0005)
+                        .map((l) => {
+                          const reason = l.origin.tx.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General');
+                          return (
+                            <option key={l.origin.id} value={l.origin.id}>
+                              {reason} — {lang === 'bn' ? 'বাকি' : 'Due'}: {l.remaining.toFixed(3)} KD ({l.origin.date})
+                            </option>
+                          );
+                        })}
+                    </select>
+                  </div>
+                )}
+
                 {collectBorrowerId && (
                   <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-950/40 rounded border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 text-[11px] flex justify-between items-center">
-                    <span>{lang === 'bn' ? 'উক্ত ব্যক্তির বর্তমান বাকি পাওনা:' : 'Current Remaining Due:'}</span>
+                    <span>
+                      {collectParentLoanId
+                        ? lang === 'bn'
+                          ? 'নির্বাচিত লোনের বাকি:'
+                          : 'Selected Loan Due:'
+                        : lang === 'bn'
+                        ? 'উক্ত ব্যক্তির মোট বাকি পাওনা:'
+                        : 'Total Remaining Due:'}
+                    </span>
                     <span className="font-mono tabular-nums font-bold text-amber-950 dark:text-amber-100">
-                      {getBorrowerBalance(collectBorrowerId).remaining.toFixed(3)} KD
+                      {(collectParentLoanId
+                        ? (individualLoansByBorrower.get(collectBorrowerId) || []).find(
+                            (l) => l.origin.id === collectParentLoanId
+                          )?.remaining ?? 0
+                        : getBorrowerBalance(collectBorrowerId).remaining
+                      ).toFixed(3)}{' '}
+                      KD
                     </span>
                   </div>
                 )}

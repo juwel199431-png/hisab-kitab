@@ -26,6 +26,7 @@ import { exportToCSV } from '../../utils/storage';
 import { BdReceivableBorrower, BdReceivableTransaction } from '../../types/finance';
 import { WhatsAppImageShareModal } from '../Common/WhatsAppImageShareModal';
 import { VoucherData, StatementData } from '../../utils/voucherImageGenerator';
+import { computeIndividualLoans } from '../../utils/loanTracking';
 
 interface BdBankLoanTrackerProps {
   externalLendBankId?: string;
@@ -92,6 +93,7 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
 
   // Collect Form State
   const [collectBorrowerId, setCollectBorrowerId] = useState('');
+  const [collectParentLoanId, setCollectParentLoanId] = useState('');
   const [collectBankId, setCollectBankId] = useState('');
   const [collectAmount, setCollectAmount] = useState('');
   const [collectDate, setCollectDate] = useState(() => new Date().toISOString().split('T')[0]);
@@ -120,6 +122,40 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
       .slice()
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [data.bdReceivableTransactions]);
+
+  // Per-individual-loan computed breakdown (grouped by borrowerId for legacy FIFO compatibility)
+  const individualLoansByBorrower = useMemo(() => {
+    const origins = transactions
+      .filter((tx) => tx.type === 'lend')
+      .map((tx) => ({
+        id: tx.id,
+        groupKey: tx.borrowerId,
+        date: tx.date,
+        createdAt: tx.createdAt || tx.date,
+        amount: Number(tx.amount || 0),
+        tx,
+      }));
+    const repayments = transactions
+      .filter((tx) => tx.type === 'collect')
+      .map((tx) => ({
+        id: tx.id,
+        groupKey: tx.borrowerId,
+        date: tx.date,
+        createdAt: tx.createdAt || tx.date,
+        amount: Number(tx.amount || 0),
+        linkedLoanId: tx.parentLoanId,
+        tx,
+      }));
+
+    const { loans } = computeIndividualLoans(origins, repayments);
+    const map = new Map<string, typeof loans>();
+    for (const loan of loans) {
+      const list = map.get(loan.origin.groupKey) || [];
+      list.push(loan);
+      map.set(loan.origin.groupKey, list);
+    }
+    return map;
+  }, [transactions]);
 
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx) => {
@@ -171,17 +207,27 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
     }
   }, [externalLendBankId]);
 
-  const handleOpenCollect = (borrowerId?: string) => {
+  const handleOpenCollect = (borrowerId?: string, parentLoanId?: string, prefillAmount?: string) => {
     setCollectError(null);
     setConfirmOverCollect(false);
     const chosenBorrowerId = borrowerId || borrowers[0]?.id || '';
     setCollectBorrowerId(chosenBorrowerId);
 
-    // Smart default: deposit back into the bank the borrower last borrowed from, else first BD bank
-    const lastLendTx = transactions.find((t) => t.borrowerId === chosenBorrowerId && t.type === 'lend');
-    setCollectBankId(lastLendTx?.bankId || data.banks[0]?.id || '');
+    const borrowerLoans = (individualLoansByBorrower.get(chosenBorrowerId) || []).filter(
+      (l) => l.remaining > 0.0005
+    );
+    const matchedLoan = parentLoanId
+      ? borrowerLoans.find((l) => l.origin.id === parentLoanId)
+      : borrowerLoans.length === 1
+      ? borrowerLoans[0]
+      : undefined;
+    setCollectParentLoanId(matchedLoan?.origin.id || '');
 
-    setCollectAmount('');
+    // Smart default: deposit back into the selected loan's originating bank, else last lend bank, else first BD bank
+    const lastLendTx = transactions.find((t) => t.borrowerId === chosenBorrowerId && t.type === 'lend');
+    setCollectBankId(matchedLoan?.origin.tx.bankId || lastLendTx?.bankId || data.banks[0]?.id || '');
+
+    setCollectAmount(prefillAmount ?? (matchedLoan ? String(matchedLoan.remaining) : ''));
     setCollectDate(new Date().toISOString().split('T')[0]);
     setCollectVoucher(getNextVoucherNo());
     setCollectNote('');
@@ -265,6 +311,10 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
     const found = borrowers.find((b) => b.id === collectBorrowerId);
     if (!found) return;
 
+    const matchedLoan = collectParentLoanId
+      ? (individualLoansByBorrower.get(found.id) || []).find((l) => l.origin.id === collectParentLoanId)
+      : undefined;
+
     addBdReceivableTransaction({
       borrowerId: found.id,
       borrowerName: found.name,
@@ -273,10 +323,18 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
       amount: parsedAmount,
       date: collectDate,
       voucherNo: collectVoucher.trim() || undefined,
-      note: collectNote.trim() || undefined,
+      parentLoanId: collectParentLoanId || undefined,
+      note:
+        collectNote.trim() ||
+        (matchedLoan?.origin.tx.note
+          ? lang === 'bn'
+            ? `${matchedLoan.origin.tx.note} — ফেরত`
+            : `Return: ${matchedLoan.origin.tx.note}`
+          : undefined),
     });
 
     setIsCollectModalOpen(false);
+    setCollectParentLoanId('');
     setCollectAmount('');
     setCollectNote('');
     setCollectError(null);
@@ -661,11 +719,73 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
                           : 'bg-amber-50 dark:bg-amber-950/40 text-amber-950 dark:text-amber-200 border border-amber-200 dark:border-amber-800/60'
                       }`}
                     >
-                      <span className="font-bold">{lang === 'bn' ? 'অবশিষ্ট পাওনা:' : 'Remaining Due:'}</span>
+                      <span className="font-bold">{lang === 'bn' ? 'মোট অবশিষ্ট পাওনা:' : 'Total Remaining:'}</span>
                       <span className="font-mono tabular-nums text-sm font-bold">
                         {formatCurrency(bal.remaining, 'BDT', lang, isPrivacyMode)}
                       </span>
                     </div>
+
+                    {/* Individual Loans Breakdown (each loan shown separately) */}
+                    {(individualLoansByBorrower.get(borrower.id) || []).length > 0 && (
+                      <div className="space-y-1.5 pt-1">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
+                          {lang === 'bn'
+                            ? `আলাদা লোনসমূহ (${(individualLoansByBorrower.get(borrower.id) || []).length}):`
+                            : `Individual Loans (${(individualLoansByBorrower.get(borrower.id) || []).length}):`}
+                        </span>
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                          {(individualLoansByBorrower.get(borrower.id) || []).map((loan) => {
+                            const hasDue = loan.remaining > 0.0005;
+                            const reason =
+                              loan.origin.tx.note?.trim() ||
+                              (lang === 'bn' ? 'সাধারণ লোন' : 'General Loan');
+                            const bankLabel = getBankName(loan.origin.tx.bankId);
+                            return (
+                              <div
+                                key={loan.origin.id}
+                                className={`p-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                                  hasDue
+                                    ? 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                                    : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-800/50 opacity-80'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-800 dark:text-slate-100 truncate" title={reason}>
+                                    {reason}
+                                  </p>
+                                  <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                                    {loan.origin.date} • {bankLabel}
+                                    {loan.returned > 0.0005 && (
+                                      <span className="text-emerald-700 dark:text-emerald-400">
+                                        {' '}({lang === 'bn' ? 'ফেরত' : 'Paid'}: {formatCurrency(loan.returned, 'BDT', lang, isPrivacyMode)})
+                                      </span>
+                                    )}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  {hasDue ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleOpenCollect(borrower.id, loan.origin.id, String(loan.remaining))
+                                      }
+                                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] font-mono cursor-pointer transition-colors"
+                                      title={lang === 'bn' ? 'এই নির্দিষ্ট লোনে ফেরত নিন' : 'Collect this specific loan'}
+                                    >
+                                      {formatCurrency(loan.remaining, 'BDT', lang, isPrivacyMode)} ↙
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                      ✓ {lang === 'bn' ? 'পরিশোধ' : 'Paid'}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Quick Actions */}
                     <div className="grid grid-cols-3 gap-1.5 pt-1">
@@ -1307,8 +1427,19 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
                 <select
                   value={collectBorrowerId}
                   onChange={(e) => {
-                    setCollectBorrowerId(e.target.value);
+                    const nextId = e.target.value;
+                    setCollectBorrowerId(nextId);
                     setConfirmOverCollect(false);
+                    const nextLoans = (individualLoansByBorrower.get(nextId) || []).filter(
+                      (l) => l.remaining > 0.0005
+                    );
+                    if (nextLoans.length === 1) {
+                      setCollectParentLoanId(nextLoans[0].origin.id);
+                      setCollectBankId(nextLoans[0].origin.tx.bankId);
+                      setCollectAmount(String(nextLoans[0].remaining));
+                    } else {
+                      setCollectParentLoanId('');
+                    }
                   }}
                   className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg font-medium"
                 >
@@ -1322,27 +1453,81 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
                   })}
                 </select>
 
-                {collectBorrowerId && (
-                  <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 text-[11px] flex justify-between items-center">
-                    <span>{lang === 'bn' ? 'বর্তমান অবশিষ্ট পাওনা:' : 'Current Due:'}</span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono tabular-nums font-bold">
-                        {formatCurrency(getBdBorrowerBalance(collectBorrowerId).remaining, 'BDT', lang)}
-                      </span>
-                      {getBdBorrowerBalance(collectBorrowerId).remaining > 0 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCollectAmount(String(getBdBorrowerBalance(collectBorrowerId).remaining))
-                          }
-                          className="px-2 py-0.5 text-[10px] font-bold bg-amber-200/80 dark:bg-amber-800/70 text-amber-950 dark:text-amber-100 rounded cursor-pointer hover:bg-amber-300 dark:hover:bg-amber-700"
-                        >
-                          {lang === 'bn' ? 'পুরোটা বসাও' : 'Full Due'}
-                        </button>
-                      )}
-                    </div>
+                {/* Specific Individual Loan Selector */}
+                {collectBorrowerId && (individualLoansByBorrower.get(collectBorrowerId) || []).some((l) => l.remaining > 0.0005) && (
+                  <div className="mt-2.5">
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      {lang === 'bn'
+                        ? 'কোন নির্দিষ্ট লোনটি ফেরত নিচ্ছেন?'
+                        : 'Select Specific Loan:'}
+                    </label>
+                    <select
+                      value={collectParentLoanId}
+                      onChange={(e) => {
+                        const chosenLoanId = e.target.value;
+                        setCollectParentLoanId(chosenLoanId);
+                        setConfirmOverCollect(false);
+                        const foundLoan = (individualLoansByBorrower.get(collectBorrowerId) || []).find(
+                          (l) => l.origin.id === chosenLoanId
+                        );
+                        if (foundLoan) {
+                          setCollectBankId(foundLoan.origin.tx.bankId);
+                          setCollectAmount(String(foundLoan.remaining));
+                        }
+                      }}
+                      className="w-full px-3 py-2 border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-lg font-semibold"
+                    >
+                      <option value="">
+                        {lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest loan first) --'}
+                      </option>
+                      {(individualLoansByBorrower.get(collectBorrowerId) || [])
+                        .filter((l) => l.remaining > 0.0005)
+                        .map((l) => {
+                          const reason = l.origin.tx.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General');
+                          return (
+                            <option key={l.origin.id} value={l.origin.id}>
+                              {reason} [{getBankName(l.origin.tx.bankId)}] — {lang === 'bn' ? 'বাকি' : 'Due'}: {formatCurrency(l.remaining, 'BDT', lang)} ({l.origin.date})
+                            </option>
+                          );
+                        })}
+                    </select>
                   </div>
                 )}
+
+                {collectBorrowerId && (() => {
+                  const activeDue = collectParentLoanId
+                    ? (individualLoansByBorrower.get(collectBorrowerId) || []).find(
+                        (l) => l.origin.id === collectParentLoanId
+                      )?.remaining ?? 0
+                    : getBdBorrowerBalance(collectBorrowerId).remaining;
+                  return (
+                    <div className="mt-2 p-2 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200 text-[11px] flex justify-between items-center">
+                      <span>
+                        {collectParentLoanId
+                          ? lang === 'bn'
+                            ? 'নির্বাচিত লোনের বাকি:'
+                            : 'Selected Loan Due:'
+                          : lang === 'bn'
+                          ? 'বর্তমান মোট অবশিষ্ট পাওনা:'
+                          : 'Total Current Due:'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono tabular-nums font-bold">
+                          {formatCurrency(activeDue, 'BDT', lang)}
+                        </span>
+                        {activeDue > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setCollectAmount(String(activeDue))}
+                            className="px-2 py-0.5 text-[10px] font-bold bg-amber-200/80 dark:bg-amber-800/70 text-amber-950 dark:text-amber-100 rounded cursor-pointer hover:bg-amber-300 dark:hover:bg-amber-700"
+                          >
+                            {lang === 'bn' ? 'পুরোটা বসাও' : 'Full Due'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Destination BD Bank */}

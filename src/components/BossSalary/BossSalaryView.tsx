@@ -31,6 +31,7 @@ import {
 } from '../Common/UniversalTransactionEditModal';
 import { WhatsAppImageShareModal } from '../Common/WhatsAppImageShareModal';
 import { VoucherData, getWhatsAppUrl } from '../../utils/voucherImageGenerator';
+import { computeIndividualLoans } from '../../utils/loanTracking';
 
 type LedgerFilterTab = 'all' | 'expense' | 'loan_given' | 'loan_return';
 type LoanModalMode = 'loan_given' | 'loan_return';
@@ -121,6 +122,7 @@ export const BossSalaryView: React.FC = () => {
   const [loanVoucher, setLoanVoucher] = useState('');
   const [loanNote, setLoanNote] = useState('');
   const [loanSource, setLoanSource] = useState<LoanSource>('cash');
+  const [selectedLoanId, setSelectedLoanId] = useState<string>('');
   const [loanTrackerFilter, setLoanTrackerFilter] = useState<LoanTrackerFilter>('all');
   const [loanError, setLoanError] = useState('');
 
@@ -138,12 +140,14 @@ export const BossSalaryView: React.FC = () => {
     mode: LoanModalMode = 'loan_given',
     prefillBorrower = '',
     prefillAmount = '',
-    prefillSource: LoanSource = 'cash'
+    prefillSource: LoanSource = 'cash',
+    prefillLoanId = ''
   ) => {
     setLoanModalMode(mode);
     setLoanBorrower(prefillBorrower);
     setLoanAmount(prefillAmount);
     setLoanSource(prefillSource);
+    setSelectedLoanId(mode === 'loan_return' ? prefillLoanId : '');
     setLoanDate(new Date().toISOString().split('T')[0]);
     setLoanVoucher(getNextVoucherNo());
     setLoanNote('');
@@ -293,90 +297,86 @@ export const BossSalaryView: React.FC = () => {
     return allDeps + allIn - allOut;
   }, [data.bossDeposits, data.transactions]);
 
-  // Per-Borrower All-Time Fund Loan Tracker (tracks both Cash & Bank Card loans separately)
+  // Individual Fund & Bank Card Loan Tracker (every single loan entry stays separate!)
   const bossLoanSummary = useMemo(() => {
-    const map = new Map<
-      string,
-      {
-        name: string;
-        given: number;
-        returned: number;
-        remaining: number;
-        cashGiven: number;
-        cashReturned: number;
-        cardGiven: number;
-        cardReturned: number;
-        sourceKind: 'cash' | 'bank_card' | 'mixed';
-        preferredSource: LoanSource;
-        lastDate: string;
-        count: number;
-      }
-    >();
+    const loanTxs = data.transactions.filter(
+      (tx) =>
+        tx.section === 'boss-salary' &&
+        (tx.bossEntryKind === 'loan_given' ||
+          tx.bossEntryKind === 'loan_return' ||
+          tx.type === 'income' ||
+          Boolean(tx.borrowerName))
+    );
 
-    data.transactions
-      .filter(
-        (tx) =>
-          tx.section === 'boss-salary' &&
-          (tx.bossEntryKind === 'loan_given' ||
-            tx.bossEntryKind === 'loan_return' ||
-            tx.type === 'income' ||
-            Boolean(tx.borrowerName))
-      )
-      .forEach((tx) => {
-        const displayName = (tx.borrowerName || '').trim() || (lang === 'bn' ? 'অজ্ঞাত ব্যক্তি' : 'Unknown');
-        const key = displayName.toLowerCase();
-        const current = map.get(key) || {
-          name: displayName,
-          given: 0,
-          returned: 0,
-          remaining: 0,
-          cashGiven: 0,
-          cashReturned: 0,
-          cardGiven: 0,
-          cardReturned: 0,
-          sourceKind: 'cash' as const,
-          preferredSource: 'cash' as LoanSource,
-          lastDate: tx.date,
-          count: 0,
+    const origins = loanTxs
+      .filter((tx) => !(tx.type === 'income' || tx.bossEntryKind === 'loan_return'))
+      .map((tx) => {
+        const name = (tx.borrowerName || '').trim() || (lang === 'bn' ? 'অজ্ঞাত ব্যক্তি' : 'Unknown');
+        const source: LoanSource = isBossCardLoanTx(tx) ? 'bank_card' : 'cash';
+        return {
+          id: tx.id,
+          groupKey: `${name.toLowerCase()}::${source}`,
+          date: tx.date,
+          createdAt: tx.createdAt || tx.date,
+          amount: Number(tx.amount || 0),
+          name,
+          source,
+          note: tx.note || '',
+          voucherNo: tx.voucherNo || '',
         };
-        const amt = Number(tx.amount || 0);
-        const isCard = isBossCardLoanTx(tx);
-        if (tx.type === 'income' || tx.bossEntryKind === 'loan_return') {
-          current.returned += amt;
-          if (isCard) current.cardReturned += amt;
-          else current.cashReturned += amt;
-        } else {
-          current.given += amt;
-          if (isCard) current.cardGiven += amt;
-          else current.cashGiven += amt;
-        }
-        current.remaining = current.given - current.returned;
-        const hasCash = current.cashGiven > 0 || current.cashReturned > 0;
-        const hasCard = current.cardGiven > 0 || current.cardReturned > 0;
-        current.sourceKind = hasCash && hasCard ? 'mixed' : hasCard ? 'bank_card' : 'cash';
-        current.preferredSource = current.sourceKind === 'bank_card' ? 'bank_card' : 'cash';
-        if (tx.date > current.lastDate) current.lastDate = tx.date;
-        current.count += 1;
-        map.set(key, current);
       });
 
-    const list = Array.from(map.values()).sort((a, b) => {
-      if (a.remaining > 0 && b.remaining <= 0) return -1;
-      if (a.remaining <= 0 && b.remaining > 0) return 1;
-      return b.lastDate.localeCompare(a.lastDate);
-    });
+    const repayments = loanTxs
+      .filter((tx) => tx.type === 'income' || tx.bossEntryKind === 'loan_return')
+      .map((tx) => {
+        const name = (tx.borrowerName || '').trim() || (lang === 'bn' ? 'অজ্ঞাত ব্যক্তি' : 'Unknown');
+        const source: LoanSource = isBossCardLoanTx(tx) ? 'bank_card' : 'cash';
+        return {
+          id: tx.id,
+          groupKey: `${name.toLowerCase()}::${source}`,
+          date: tx.date,
+          createdAt: tx.createdAt || tx.date,
+          amount: Number(tx.amount || 0),
+          linkedLoanId: tx.relatedLoanId,
+          name,
+          source,
+          note: tx.note || '',
+          voucherNo: tx.voucherNo || '',
+        };
+      });
 
-    const totalAllGiven = list.reduce((acc, b) => acc + b.given, 0);
-    const totalAllReturned = list.reduce((acc, b) => acc + b.returned, 0);
-    const totalAllOutstanding = list.reduce((acc, b) => acc + Math.max(0, b.remaining), 0);
+    const { loans: individualLoans } = computeIndividualLoans(origins, repayments);
 
-    const cardTotalGiven = list.reduce((acc, b) => acc + b.cardGiven, 0);
-    const cardTotalReturned = list.reduce((acc, b) => acc + b.cardReturned, 0);
-    const cardTotalOutstanding = Math.max(0, cardTotalGiven - cardTotalReturned);
+    // Unique person names for convenient typing shortcut when giving a NEW loan
+    const uniqueNamesMap = new Map<string, { name: string; preferredSource: LoanSource }>();
+    for (const loan of individualLoans) {
+      const key = loan.origin.name.toLowerCase();
+      if (!uniqueNamesMap.has(key)) {
+        uniqueNamesMap.set(key, { name: loan.origin.name, preferredSource: loan.origin.source });
+      }
+    }
+    const uniquePersonNames = Array.from(uniqueNamesMap.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+
+    const totalAllGiven = origins.reduce((acc, o) => acc + o.amount, 0);
+    const totalAllReturned = repayments.reduce((acc, r) => acc + r.amount, 0);
+    const totalAllOutstanding = individualLoans.reduce((acc, l) => acc + Math.max(0, l.remaining), 0);
+
+    const cardTotalGiven = origins
+      .filter((o) => o.source === 'bank_card')
+      .reduce((acc, o) => acc + o.amount, 0);
+    const cardTotalReturned = repayments
+      .filter((r) => r.source === 'bank_card')
+      .reduce((acc, r) => acc + r.amount, 0);
+    const cardTotalOutstanding = individualLoans
+      .filter((l) => l.origin.source === 'bank_card')
+      .reduce((acc, l) => acc + Math.max(0, l.remaining), 0);
     const hasAnyCardLoan = cardTotalGiven > 0 || cardTotalReturned > 0;
 
     return {
-      list,
+      individualLoans,
+      uniquePersonNames,
       totalAllGiven,
       totalAllReturned,
       totalAllOutstanding,
@@ -387,13 +387,14 @@ export const BossSalaryView: React.FC = () => {
     };
   }, [data.transactions, lang]);
 
-  const filteredLoanBorrowers = useMemo(() => {
-    if (loanTrackerFilter === 'all') return bossLoanSummary.list;
-    if (loanTrackerFilter === 'bank_card') {
-      return bossLoanSummary.list.filter((b) => b.cardGiven > 0 || b.cardReturned > 0);
-    }
-    return bossLoanSummary.list.filter((b) => b.cashGiven > 0 || b.cashReturned > 0);
-  }, [bossLoanSummary.list, loanTrackerFilter]);
+  const filteredIndividualLoans = useMemo(() => {
+    if (loanTrackerFilter === 'all') return bossLoanSummary.individualLoans;
+    return bossLoanSummary.individualLoans.filter((l) => l.origin.source === loanTrackerFilter);
+  }, [bossLoanSummary.individualLoans, loanTrackerFilter]);
+
+  const unpaidIndividualLoans = useMemo(() => {
+    return bossLoanSummary.individualLoans.filter((l) => l.remaining > 0.0005);
+  }, [bossLoanSummary.individualLoans]);
 
   // Filtered ledger rows (search + tab)
   const displayedTransactions = useMemo(() => {
@@ -568,12 +569,17 @@ export const BossSalaryView: React.FC = () => {
 
     const isReturn = loanModalMode === 'loan_return';
     const isCard = loanSource === 'bank_card';
+    const matchedTargetLoan = isReturn && selectedLoanId
+      ? bossLoanSummary.individualLoans.find((l) => l.origin.id === selectedLoanId)
+      : undefined;
+
     addTransaction({
       section: 'boss-salary',
       type: isReturn ? 'income' : 'expense',
       bossEntryKind: isReturn ? 'loan_return' : 'loan_given',
-      bossLoanSource: loanSource,
-      borrowerName: loanBorrower.trim(),
+      bossLoanSource: matchedTargetLoan ? matchedTargetLoan.origin.source : loanSource,
+      borrowerName: matchedTargetLoan ? matchedTargetLoan.origin.name : loanBorrower.trim(),
+      relatedLoanId: isReturn && selectedLoanId ? selectedLoanId : undefined,
       date: loanDate,
       amount: parsed,
       currency: 'KWD',
@@ -592,13 +598,20 @@ export const BossSalaryView: React.FC = () => {
         ? 'Loan Given (Bank Card)'
         : 'Fund Loan Given',
       voucherNo: loanVoucher.trim() || undefined,
-      note: loanNote.trim() || undefined,
+      note:
+        loanNote.trim() ||
+        (matchedTargetLoan?.origin.note
+          ? lang === 'bn'
+            ? `${matchedTargetLoan.origin.note} — ফেরত`
+            : `Return: ${matchedTargetLoan.origin.note}`
+          : undefined),
     });
 
     setShowLoanModal(false);
     setLoanBorrower('');
     setLoanAmount('');
     setLoanNote('');
+    setSelectedLoanId('');
     setLoanSource('cash');
   };
 
@@ -1013,7 +1026,7 @@ export const BossSalaryView: React.FC = () => {
           </div>
         )}
 
-        {filteredLoanBorrowers.length === 0 ? (
+        {filteredIndividualLoans.length === 0 ? (
           <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
             {loanTrackerFilter === 'bank_card'
               ? lang === 'bn'
@@ -1025,14 +1038,17 @@ export const BossSalaryView: React.FC = () => {
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {filteredLoanBorrowers.map((b) => {
-              const hasDue = b.remaining > 0.0005;
-              const isOverReturned = b.remaining < -0.0005;
-              const isCardOnly = b.sourceKind === 'bank_card';
-              const isMixed = b.sourceKind === 'mixed';
+            {filteredIndividualLoans.map((loan) => {
+              const b = loan.origin;
+              const hasDue = loan.remaining > 0.0005;
+              const isOverReturned = loan.remaining < -0.0005;
+              const isPartial = loan.status === 'partial';
+              const isCardOnly = b.source === 'bank_card';
+              const purposeLabel = b.note.trim() || (lang === 'bn' ? 'সাধারণ লোন (উদ্দেশ্য লেখা হয়নি)' : 'General Loan');
+
               return (
                 <div
-                  key={b.name}
+                  key={b.id}
                   className={`rounded-xl p-3.5 border transition-colors ${
                     isCardOnly && hasDue
                       ? 'bg-sky-50/60 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800/70'
@@ -1050,11 +1066,6 @@ export const BossSalaryView: React.FC = () => {
                             <CreditCard className="w-2.5 h-2.5" />
                             <span>{lang === 'bn' ? 'ব্যাংক কার্ড' : 'Bank Card'}</span>
                           </span>
-                        ) : isMixed ? (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 dark:bg-indigo-900/60 dark:text-indigo-200 dark:border-indigo-700">
-                            <CreditCard className="w-2.5 h-2.5" />
-                            <span>{lang === 'bn' ? 'ক্যাশ + কার্ড' : 'Cash + Card'}</span>
-                          </span>
                         ) : (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100/80 text-amber-800 border border-amber-300/80 dark:bg-amber-900/40 dark:text-amber-200 dark:border-amber-700/70">
                             <Banknote className="w-2.5 h-2.5" />
@@ -1062,19 +1073,29 @@ export const BossSalaryView: React.FC = () => {
                           </span>
                         )}
                       </h4>
+                      <p className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-300 mt-1 truncate" title={purposeLabel}>
+                        {purposeLabel}
+                      </p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-                        {lang === 'bn' ? 'সর্বশেষ' : 'Last'}: {formatDate(b.lastDate, lang)}
+                        {formatDate(b.date, lang)}
+                        {b.voucherNo ? ` • #${b.voucherNo}` : ''}
                       </p>
                     </div>
                     <span
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${
                         hasDue
-                          ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/60 dark:text-amber-200 dark:border-amber-700'
+                          ? isPartial
+                            ? 'bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-900/60 dark:text-sky-200 dark:border-sky-700'
+                            : 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/60 dark:text-amber-200 dark:border-amber-700'
                           : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-700'
                       }`}
                     >
                       {hasDue
-                        ? lang === 'bn'
+                        ? isPartial
+                          ? lang === 'bn'
+                            ? 'আংশিক বাকি'
+                            : 'Partial'
+                          : lang === 'bn'
                           ? 'পাওনা বাকি'
                           : 'Due'
                         : isOverReturned
@@ -1090,10 +1111,10 @@ export const BossSalaryView: React.FC = () => {
                   <div className="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/70 text-[11px]">
                     <div>
                       <span className="text-slate-500 dark:text-slate-400 block text-[10px]">
-                        {lang === 'bn' ? 'প্রদান' : 'Given'}
+                        {lang === 'bn' ? 'মূল লোন' : 'Amount'}
                       </span>
                       <span className="font-mono font-bold text-rose-700 dark:text-rose-400">
-                        {b.given.toFixed(3)}
+                        {loan.given.toFixed(3)}
                       </span>
                     </div>
                     <div>
@@ -1101,7 +1122,7 @@ export const BossSalaryView: React.FC = () => {
                         {lang === 'bn' ? 'ফেরত' : 'Returned'}
                       </span>
                       <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                        {b.returned.toFixed(3)}
+                        {loan.returned.toFixed(3)}
                       </span>
                     </div>
                     <div>
@@ -1117,44 +1138,43 @@ export const BossSalaryView: React.FC = () => {
                             : 'text-emerald-700 dark:text-emerald-400'
                         }`}
                       >
-                        {b.remaining.toFixed(3)}
+                        {loan.remaining.toFixed(3)}
                       </span>
                     </div>
                   </div>
 
-                  {isMixed && (
-                    <div className="mt-2 pt-1.5 border-t border-dashed border-slate-200 dark:border-slate-700 flex items-center justify-between text-[10px] font-mono text-slate-600 dark:text-slate-400">
-                      <span>
-                        {lang === 'bn' ? 'ক্যাশ' : 'Cash'}: {b.cashGiven.toFixed(3)} / {b.cashReturned.toFixed(3)}
-                      </span>
-                      <span>
-                        {lang === 'bn' ? 'কার্ড' : 'Card'}: {b.cardGiven.toFixed(3)} / {b.cardReturned.toFixed(3)}
-                      </span>
-                    </div>
-                  )}
-
-                  {hasDue && (
-                    <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-3 flex items-center gap-2">
+                    {hasDue ? (
                       <button
                         type="button"
                         onClick={() =>
-                          handleOpenLoanModal('loan_return', b.name, b.remaining.toFixed(3), b.preferredSource)
+                          handleOpenLoanModal(
+                            'loan_return',
+                            b.name,
+                            loan.remaining.toFixed(3),
+                            b.source,
+                            b.id
+                          )
                         }
                         className="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors flex items-center justify-center gap-1 cursor-pointer"
                       >
                         <ArrowDownLeft className="w-3.5 h-3.5" />
-                        <span>{lang === 'bn' ? 'ফেরত নিন' : 'Collect Return'}</span>
+                        <span>{lang === 'bn' ? 'এই লোনে ফেরত' : 'Return Loan'}</span>
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpenLoanModal('loan_given', b.name, '', b.preferredSource)}
-                        className="py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
-                        title={lang === 'bn' ? 'আরও লোন দিন' : 'Give more loan'}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  )}
+                    ) : (
+                      <span className="flex-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        {lang === 'bn' ? 'সম্পূর্ণ পরিশোধ সম্পন্ন' : 'Fully settled'}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleOpenLoanModal('loan_given', b.name, '', b.source)}
+                      className="py-1.5 px-2.5 rounded-lg text-[11px] font-bold text-amber-800 dark:text-amber-200 bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-900/40 transition-colors cursor-pointer"
+                      title={lang === 'bn' ? 'এই নামে নতুন আরেকটি আলাদা লোন দিন' : 'Give a new separate loan'}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -1636,47 +1656,105 @@ export const BossSalaryView: React.FC = () => {
                 </div>
               )}
 
-              {/* Quick Pick Existing Borrowers */}
-              {bossLoanSummary.list.length > 0 && (
-                <div>
-                  <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                    {loanModalMode === 'loan_return'
-                      ? lang === 'bn'
-                        ? 'বাকি থাকা ব্যক্তি বাছাই করুন (ক্লিক করলে অটো পূরণ হবে):'
-                        : 'Select Borrower to Collect Return:'
-                      : lang === 'bn'
-                      ? 'আগের লোন গ্রহীতা (ঐচ্ছিক দ্রুত বাছাই):'
-                      : 'Quick Pick Existing Person:'}
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {bossLoanSummary.list.map((b) => (
-                      <button
-                        key={b.name}
-                        type="button"
-                        onClick={() => {
-                          setLoanBorrower(b.name);
-                          setLoanSource(b.preferredSource);
-                          if (loanModalMode === 'loan_return' && b.remaining > 0) {
-                            setLoanAmount(b.remaining.toFixed(3));
-                          }
-                        }}
-                        className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
-                          loanBorrower.trim().toLowerCase() === b.name.toLowerCase()
-                            ? 'bg-indigo-600 text-white border-indigo-600'
-                            : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                        }`}
-                      >
-                        <span>{b.name}</span>
-                        {b.sourceKind === 'bank_card' && (
-                          <span className="ml-1 text-[9px] opacity-80">[{lang === 'bn' ? 'কার্ড' : 'Card'}]</span>
-                        )}
-                        {b.remaining > 0.0005 && (
-                          <span className="ml-1 font-mono opacity-85">({b.remaining.toFixed(3)})</span>
-                        )}
-                      </button>
-                    ))}
+              {/* Quick Pick: Individual Unpaid Loans (in Return mode) OR Person Name shortcut (in Give mode) */}
+              {loanModalMode === 'loan_return' ? (
+                unpaidIndividualLoans.length > 0 && (
+                  <div className="space-y-2">
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                      {lang === 'bn'
+                        ? 'কোন নির্দিষ্ট লোনটি ফেরত পাচ্ছেন? (আলাদা আলাদা লোন)'
+                        : 'Select Specific Loan to Return:'}{' '}
+                      <span className="text-rose-500">*</span>
+                    </label>
+                    <select
+                      value={selectedLoanId}
+                      onChange={(e) => {
+                        const chosenId = e.target.value;
+                        setSelectedLoanId(chosenId);
+                        const found = unpaidIndividualLoans.find((l) => l.origin.id === chosenId);
+                        if (found) {
+                          setLoanBorrower(found.origin.name);
+                          setLoanSource(found.origin.source);
+                          setLoanAmount(found.remaining.toFixed(3));
+                        }
+                      }}
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-white border border-emerald-300 dark:border-emerald-700 rounded-md font-semibold focus:outline-hidden focus:ring-2 focus:ring-emerald-500"
+                    >
+                      <option value="">
+                        {lang === 'bn' ? '-- নির্দিষ্ট লোন নির্বাচন করুন --' : '-- Select Specific Loan --'}
+                      </option>
+                      {unpaidIndividualLoans.map((l) => {
+                        const reason = l.origin.note.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General');
+                        const srcTag = l.origin.source === 'bank_card' ? (lang === 'bn' ? 'কার্ড' : 'Card') : (lang === 'bn' ? 'ক্যাশ' : 'Cash');
+                        return (
+                          <option key={l.origin.id} value={l.origin.id}>
+                            {l.origin.name} — {reason} [{srcTag}] ({l.remaining.toFixed(3)} KD • {l.origin.date})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                      {unpaidIndividualLoans.map((l) => {
+                        const reason = l.origin.note.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General');
+                        const isSelected = selectedLoanId === l.origin.id;
+                        return (
+                          <button
+                            key={l.origin.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedLoanId(l.origin.id);
+                              setLoanBorrower(l.origin.name);
+                              setLoanSource(l.origin.source);
+                              setLoanAmount(l.remaining.toFixed(3));
+                            }}
+                            className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer text-left ${
+                              isSelected
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-400'
+                            }`}
+                          >
+                            <span>{l.origin.name}</span>
+                            <span className="ml-1 opacity-80">• {reason}</span>
+                            {l.origin.source === 'bank_card' && (
+                              <span className="ml-1 text-[9px] opacity-80">[{lang === 'bn' ? 'কার্ড' : 'Card'}]</span>
+                            )}
+                            <span className="ml-1 font-mono font-bold">({l.remaining.toFixed(3)})</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )
+              ) : (
+                bossLoanSummary.uniquePersonNames.length > 0 && (
+                  <div>
+                    <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                      {lang === 'bn'
+                        ? 'আগের ব্যক্তির নাম দ্রুত বসান (প্রতিটি লোন আলাদা হিসেবেই সেভ হবে):'
+                        : 'Quick Fill Person Name (each loan is saved separately):'}
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {bossLoanSummary.uniquePersonNames.map((p) => (
+                        <button
+                          key={p.name}
+                          type="button"
+                          onClick={() => {
+                            setLoanBorrower(p.name);
+                            setLoanSource(p.preferredSource);
+                            setSelectedLoanId('');
+                          }}
+                          className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
+                            loanBorrower.trim().toLowerCase() === p.name.toLowerCase()
+                              ? 'bg-indigo-600 text-white border-indigo-600'
+                              : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                          }`}
+                        >
+                          {p.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
               )}
 
               {/* Source / Destination Dropdown (Cash in Hand vs Bank Card) */}
@@ -1826,7 +1904,13 @@ export const BossSalaryView: React.FC = () => {
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  {lang === 'bn' ? 'নোট / বিবরণ (ঐচ্ছিক)' : 'Note / Remarks (Optional)'}
+                  {loanModalMode === 'loan_return'
+                    ? lang === 'bn'
+                      ? 'নোট / বিবরণ (ঐচ্ছিক)'
+                      : 'Note / Remarks (Optional)'
+                    : lang === 'bn'
+                    ? 'উদ্দেশ্য / কারণ (আলাদা চেনার জন্য)'
+                    : 'Purpose / Reason (identifies this loan)'}
                 </label>
                 <input
                   type="text"
@@ -1836,8 +1920,8 @@ export const BossSalaryView: React.FC = () => {
                         ? 'যেমন: সম্পূর্ণ বা আংশিক লোন ফেরত'
                         : 'e.g. Partial or full loan return'
                       : lang === 'bn'
-                      ? 'যেমন: জরুরি প্রয়োজনে ধার প্রদান'
-                      : 'e.g. Temporary loan from fund'
+                      ? 'যেমন: গাড়ি মেরামত, ভিসা ফি, বাসা ভাড়া'
+                      : 'e.g. Car repair, Visa fee, Room rent'
                   }
                   value={loanNote}
                   onChange={(e) => setLoanNote(e.target.value)}

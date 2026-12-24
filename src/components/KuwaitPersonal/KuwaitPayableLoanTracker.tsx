@@ -36,6 +36,7 @@ import { KuwaitPayableLender, KuwaitPayableTransaction } from '../../types/finan
 import { ReportAuditVoucherModal, AuditReportRow } from '../Reports/ReportAuditVoucherModal';
 import { WhatsAppImageShareModal } from '../Common/WhatsAppImageShareModal';
 import { VoucherData, StatementData } from '../../utils/voucherImageGenerator';
+import { computeIndividualLoans } from '../../utils/loanTracking';
 
 export const KuwaitPayableLoanTracker: React.FC = () => {
   const {
@@ -89,6 +90,7 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
 
   // Form State: Repay
   const [repayLenderId, setRepayLenderId] = useState('');
+  const [repayParentLoanId, setRepayParentLoanId] = useState('');
   const [repayAmount, setRepayAmount] = useState('');
   const [repayDate, setRepayDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [repayVoucher, setRepayVoucher] = useState('');
@@ -115,6 +117,40 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
       .slice()
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [data.kuwaitPayableTransactions]);
+
+  // Per-individual-loan computed breakdown (grouped by lenderId for legacy FIFO compatibility)
+  const individualLoansByLender = useMemo(() => {
+    const origins = transactions
+      .filter((tx) => tx.type === 'borrow')
+      .map((tx) => ({
+        id: tx.id,
+        groupKey: tx.lenderId,
+        date: tx.date,
+        createdAt: tx.createdAt || tx.date,
+        amount: Number(tx.amount || 0),
+        tx,
+      }));
+    const repayments = transactions
+      .filter((tx) => tx.type === 'repay')
+      .map((tx) => ({
+        id: tx.id,
+        groupKey: tx.lenderId,
+        date: tx.date,
+        createdAt: tx.createdAt || tx.date,
+        amount: Number(tx.amount || 0),
+        linkedLoanId: tx.parentLoanId,
+        tx,
+      }));
+
+    const { loans } = computeIndividualLoans(origins, repayments);
+    const map = new Map<string, typeof loans>();
+    for (const loan of loans) {
+      const list = map.get(loan.origin.groupKey) || [];
+      list.push(loan);
+      map.set(loan.origin.groupKey, list);
+    }
+    return map;
+  }, [transactions]);
 
   // Filtered transactions for the ledger table
   const filteredTransactions = useMemo(() => {
@@ -152,10 +188,19 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
   };
 
   // Handle open repay modal
-  const handleOpenRepay = (lenderId?: string) => {
+  const handleOpenRepay = (lenderId?: string, parentLoanId?: string, prefillAmount?: string) => {
     const targetId = lenderId || (lenders.length > 0 ? lenders[0].id : '');
     setRepayLenderId(targetId);
-    setRepayAmount('');
+    const lenderLoans = (individualLoansByLender.get(targetId) || []).filter(
+      (l) => l.remaining > 0.0005
+    );
+    const matchedLoan = parentLoanId
+      ? lenderLoans.find((l) => l.origin.id === parentLoanId)
+      : lenderLoans.length === 1
+      ? lenderLoans[0]
+      : undefined;
+    setRepayParentLoanId(matchedLoan?.origin.id || '');
+    setRepayAmount(prefillAmount ?? (matchedLoan ? matchedLoan.remaining.toFixed(3) : ''));
     setRepayDate(new Date().toISOString().split('T')[0]);
     setRepayVoucher(getNextVoucherNo());
     setRepayNote('');
@@ -230,6 +275,10 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
       return;
     }
 
+    const matchedLoan = repayParentLoanId
+      ? (individualLoansByLender.get(lender.id) || []).find((l) => l.origin.id === repayParentLoanId)
+      : undefined;
+
     addKuwaitPayableTransaction({
       lenderId: lender.id,
       lenderName: lender.name,
@@ -238,9 +287,17 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
       currency: 'KWD',
       date: repayDate,
       voucherNo: repayVoucher.trim() || undefined,
-      note: repayNote.trim() || undefined,
+      parentLoanId: repayParentLoanId || undefined,
+      note:
+        repayNote.trim() ||
+        (matchedLoan?.origin.tx.note
+          ? lang === 'bn'
+            ? `${matchedLoan.origin.tx.note} — পরিশোধ`
+            : `Repay: ${matchedLoan.origin.tx.note}`
+          : undefined),
     });
 
+    setRepayParentLoanId('');
     setIsRepayModalOpen(false);
   };
 
@@ -646,6 +703,67 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
                             {lang === 'bn' ? 'মেয়াদোত্তীর্ণ' : 'Overdue'}
                           </span>
                         )}
+                      </div>
+                    )}
+
+                    {/* Individual Loans Breakdown (each borrowed loan shown separately) */}
+                    {(individualLoansByLender.get(lender.id) || []).length > 0 && (
+                      <div className="space-y-1.5 pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
+                          {lang === 'bn'
+                            ? `আলাদা লোনসমূহ (${(individualLoansByLender.get(lender.id) || []).length}):`
+                            : `Individual Loans (${(individualLoansByLender.get(lender.id) || []).length}):`}
+                        </span>
+                        <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                          {(individualLoansByLender.get(lender.id) || []).map((loan) => {
+                            const hasDue = loan.remaining > 0.0005;
+                            const reason =
+                              loan.origin.tx.note?.trim() ||
+                              (lang === 'bn' ? 'সাধারণ লোন' : 'General Loan');
+                            return (
+                              <div
+                                key={loan.origin.id}
+                                className={`p-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                                  hasDue
+                                    ? 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700'
+                                    : 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-200/70 dark:border-emerald-800/50 opacity-80'
+                                }`}
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-800 dark:text-slate-100 truncate" title={reason}>
+                                    {reason}
+                                  </p>
+                                  <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                                    {loan.origin.date} • {loan.given.toFixed(3)} KD
+                                    {loan.returned > 0.0005 && (
+                                      <span className="text-emerald-700 dark:text-emerald-400">
+                                        {' '}({lang === 'bn' ? 'পরিশোধ' : 'Paid'}: {loan.returned.toFixed(3)})
+                                      </span>
+                                    )}
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  {hasDue ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleOpenRepay(lender.id, loan.origin.id, loan.remaining.toFixed(3))
+                                      }
+                                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] font-mono cursor-pointer transition-colors"
+                                      title={lang === 'bn' ? 'এই নির্দিষ্ট লোনটি পরিশোধ করুন' : 'Repay this specific loan'}
+                                    >
+                                      {loan.remaining.toFixed(3)} ↗
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                                      ✓ {lang === 'bn' ? 'পরিশোধ' : 'Paid'}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1230,7 +1348,19 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
                 <select
                   required
                   value={repayLenderId}
-                  onChange={(e) => setRepayLenderId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setRepayLenderId(nextId);
+                    const nextLoans = (individualLoansByLender.get(nextId) || []).filter(
+                      (l) => l.remaining > 0.0005
+                    );
+                    if (nextLoans.length === 1) {
+                      setRepayParentLoanId(nextLoans[0].origin.id);
+                      setRepayAmount(nextLoans[0].remaining.toFixed(3));
+                    } else {
+                      setRepayParentLoanId('');
+                    }
+                  }}
                   className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
                   {lenders.map((l) => {
@@ -1244,12 +1374,65 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
                 </select>
               </div>
 
-              {/* Show selected lender's current due */}
+              {/* Specific Individual Loan Selector */}
+              {repayLenderId && (individualLoansByLender.get(repayLenderId) || []).some((l) => l.remaining > 0.0005) && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    {lang === 'bn'
+                      ? 'কোন নির্দিষ্ট লোনটি পরিশোধ করছেন?'
+                      : 'Select Specific Loan:'}
+                  </label>
+                  <select
+                    value={repayParentLoanId}
+                    onChange={(e) => {
+                      const chosenLoanId = e.target.value;
+                      setRepayParentLoanId(chosenLoanId);
+                      const foundLoan = (individualLoansByLender.get(repayLenderId) || []).find(
+                        (l) => l.origin.id === chosenLoanId
+                      );
+                      if (foundLoan) {
+                        setRepayAmount(foundLoan.remaining.toFixed(3));
+                      }
+                    }}
+                    className="w-full px-3 py-2 text-xs border border-emerald-300 dark:border-emerald-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                  >
+                    <option value="">
+                      {lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest loan first) --'}
+                    </option>
+                    {(individualLoansByLender.get(repayLenderId) || [])
+                      .filter((l) => l.remaining > 0.0005)
+                      .map((l) => {
+                        const reason = l.origin.tx.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General');
+                        return (
+                          <option key={l.origin.id} value={l.origin.id}>
+                            {reason} — {lang === 'bn' ? 'বাকি' : 'Due'}: {l.remaining.toFixed(3)} KD ({l.origin.date})
+                          </option>
+                        );
+                      })}
+                  </select>
+                </div>
+              )}
+
+              {/* Show selected lender/loan current due */}
               {repayLenderId && (
                 <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/50 rounded-lg text-xs text-amber-900 dark:text-amber-200 flex justify-between items-center">
-                  <span>{lang === 'bn' ? 'বর্তমান বকেয়া দেনা:' : 'Current Due Balance:'}</span>
+                  <span>
+                    {repayParentLoanId
+                      ? lang === 'bn'
+                        ? 'নির্বাচিত লোনের বাকি:'
+                        : 'Selected Loan Due:'
+                      : lang === 'bn'
+                      ? 'বর্তমান মোট বকেয়া দেনা:'
+                      : 'Total Due Balance:'}
+                  </span>
                   <span className="font-mono tabular-nums font-bold text-sm text-amber-950 dark:text-amber-100">
-                    {getLenderBalance(repayLenderId).remaining.toFixed(3)} KD
+                    {(repayParentLoanId
+                      ? (individualLoansByLender.get(repayLenderId) || []).find(
+                          (l) => l.origin.id === repayParentLoanId
+                        )?.remaining ?? 0
+                      : getLenderBalance(repayLenderId).remaining
+                    ).toFixed(3)}{' '}
+                    KD
                   </span>
                 </div>
               )}

@@ -87,6 +87,9 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
   // Kuwait receivable specific
   const [receivableType, setReceivableType] = useState<'lend' | 'collect'>('lend');
 
+  // Specific linked loan ID (for repayments across Boss Salary, Kuwait Payable/Receivable, BD Bank Receivable)
+  const [linkedLoanId, setLinkedLoanId] = useState('');
+
   // Error validation
   const [error, setError] = useState<string | null>(null);
 
@@ -116,6 +119,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         txItem.bossEntryKind || (txItem.type === 'income' ? 'loan_return' : 'expense')
       );
       setBossLoanSource(txItem.bossLoanSource === 'bank_card' ? 'bank_card' : 'cash');
+      setLinkedLoanId(txItem.relatedLoanId || '');
     } else if (target.sourceType === 'boss-deposit' && depItem) {
       setDate(depItem.depositDate || '');
       setAmount(depItem.amount ? String(depItem.amount) : '');
@@ -136,12 +140,14 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
       setPayableType(payableItem.type || 'borrow');
       setVoucherNo(payableItem.voucherNo || '');
       setNote(payableItem.note || '');
+      setLinkedLoanId(payableItem.parentLoanId || '');
     } else if (target.sourceType === 'kuwait-receivable' && receivableItem) {
       setDate(receivableItem.date || '');
       setAmount(receivableItem.amount ? String(receivableItem.amount) : '');
       setReceivableType(receivableItem.type || 'lend');
       setVoucherNo(receivableItem.voucherNo || '');
       setNote(receivableItem.note || '');
+      setLinkedLoanId(receivableItem.parentLoanId || '');
     } else if (target.sourceType === 'bd-receivable' && bdReceivableItem) {
       setDate(bdReceivableItem.date || '');
       setAmount(bdReceivableItem.amount ? String(bdReceivableItem.amount) : '');
@@ -149,6 +155,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
       setBankId(bdReceivableItem.bankId || '');
       setVoucherNo(bdReceivableItem.voucherNo || '');
       setNote(bdReceivableItem.note || '');
+      setLinkedLoanId(bdReceivableItem.parentLoanId || '');
     }
     setError(null);
   }, [isOpen, target, txItem, depItem, loanItem, payableItem, receivableItem, bdReceivableItem]);
@@ -262,6 +269,10 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
           txItem.section === 'boss-salary' && bossEntryKind !== 'expense'
             ? borrowerName.trim()
             : undefined,
+        relatedLoanId:
+          txItem.section === 'boss-salary' && bossEntryKind === 'loan_return'
+            ? (linkedLoanId || undefined)
+            : undefined,
       });
 
       onClose();
@@ -306,6 +317,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         type: payableType,
         voucherNo: voucherNo.trim() || undefined,
         note: note.trim() || undefined,
+        parentLoanId: payableType === 'repay' ? (linkedLoanId || undefined) : undefined,
       });
 
       onClose();
@@ -318,6 +330,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         type: receivableType,
         voucherNo: voucherNo.trim() || undefined,
         note: note.trim() || undefined,
+        parentLoanId: receivableType === 'collect' ? (linkedLoanId || undefined) : undefined,
       });
 
       onClose();
@@ -335,6 +348,7 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
         bankId,
         voucherNo: voucherNo.trim() || undefined,
         note: note.trim() || undefined,
+        parentLoanId: receivableType === 'collect' ? (linkedLoanId || undefined) : undefined,
       });
 
       onClose();
@@ -562,6 +576,35 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                           />
                         </div>
                       </div>
+
+                      {bossEntryKind === 'loan_return' && (
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                            {lang === 'bn' ? 'কোন নির্দিষ্ট লোনের ফেরত?' : 'Linked Specific Loan'}
+                          </label>
+                          <select
+                            value={linkedLoanId}
+                            onChange={(e) => setLinkedLoanId(e.target.value)}
+                            className="w-full px-3 py-2 text-xs border border-emerald-300 dark:border-emerald-700 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-emerald-500 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                          >
+                            <option value="">
+                              {lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest loan first) --'}
+                            </option>
+                            {data.transactions
+                              .filter(
+                                (t) =>
+                                  t.section === 'boss-salary' &&
+                                  t.id !== txItem.id &&
+                                  t.bossEntryKind === 'loan_given'
+                              )
+                              .map((l) => (
+                                <option key={l.id} value={l.id}>
+                                  {l.borrowerName || '—'} — {l.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General')} ({Number(l.amount || 0).toFixed(3)} KD • {l.date})
+                                </option>
+                              ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1120,6 +1163,28 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                 </div>
               </div>
 
+              {payableType === 'repay' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {lang === 'bn' ? 'কোন নির্দিষ্ট লোনের পরিশোধ?' : 'Linked Specific Loan'}
+                  </label>
+                  <select
+                    value={linkedLoanId}
+                    onChange={(e) => setLinkedLoanId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-emerald-300 dark:border-emerald-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                  >
+                    <option value="">{lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest first) --'}</option>
+                    {(data.kuwaitPayableTransactions || [])
+                      .filter((t) => t.lenderId === payableItem.lenderId && t.type === 'borrow')
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General')} ({Number(l.amount || 0).toFixed(3)} KD • {l.date})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
@@ -1225,6 +1290,28 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                 </div>
               </div>
 
+              {receivableType === 'collect' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {lang === 'bn' ? 'কোন নির্দিষ্ট লোনের ফেরত?' : 'Linked Specific Loan'}
+                  </label>
+                  <select
+                    value={linkedLoanId}
+                    onChange={(e) => setLinkedLoanId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-emerald-300 dark:border-emerald-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                  >
+                    <option value="">{lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest first) --'}</option>
+                    {(data.kuwaitReceivableTransactions || [])
+                      .filter((t) => t.borrowerId === receivableItem.borrowerId && t.type === 'lend')
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General')} ({Number(l.amount || 0).toFixed(3)} KD • {l.date})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
@@ -1328,6 +1415,28 @@ export const UniversalTransactionEditModal: React.FC<UniversalTransactionEditMod
                   </button>
                 </div>
               </div>
+
+              {receivableType === 'collect' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    {lang === 'bn' ? 'কোন নির্দিষ্ট লোনের ফেরত?' : 'Linked Specific Loan'}
+                  </label>
+                  <select
+                    value={linkedLoanId}
+                    onChange={(e) => setLinkedLoanId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-emerald-300 dark:border-emerald-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-semibold"
+                  >
+                    <option value="">{lang === 'bn' ? '-- অটো (পুরাতন লোন আগে) --' : '-- Auto (Oldest first) --'}</option>
+                    {(data.bdReceivableTransactions || [])
+                      .filter((t) => t.borrowerId === bdReceivableItem.borrowerId && t.type === 'lend')
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.note?.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General')} (৳{Number(l.amount || 0).toLocaleString('en-US')} • {l.date})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
