@@ -294,7 +294,7 @@ export const SavingsPortfolioView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Official Print Statement Header */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6 bg-white">
         <div className="flex justify-between items-start">
@@ -314,20 +314,15 @@ export const SavingsPortfolioView: React.FC = () => {
       </div>
 
       {/* Top Banner & Grand Net Worth */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print">
+      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xs no-print">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xl">💰</span>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {lang === 'bn' ? 'ডিপিএস ও ইন্সুরেন্স সঞ্চয় পোর্টফোলিও' : 'DPS & Insurance Savings Portfolio'}
-              </h2>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <PiggyBank className="w-4 h-4" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {lang === 'bn'
-                ? 'ব্যাংক থেকে প্রতি মাসে ট্রান্সফারকৃত ডিপিএস ও ইন্সুরেন্সের সঞ্চিত টাকার নিখুঁত হিসাব'
-                : 'Tracks accumulated savings transferred from banks into multiple DPS and Insurance schemes'}
-            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'ডিপিএস ও ইন্সুরেন্স' : 'DPS & Insurance'}
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +332,7 @@ export const SavingsPortfolioView: React.FC = () => {
               title={lang === 'bn' ? 'পোর্টফোলিও স্টেটমেন্ট প্রিন্ট বা PDF তৈরি করুন' : 'Print or Save PDF Statement'}
             >
               <Printer className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
-              <span>{lang === 'bn' ? 'প্রিন্ট / PDF স্টেটমেন্ট' : 'Print / PDF'}</span>
+              <span>{lang === 'bn' ? 'প্রিন্ট / PDF' : 'Print / PDF'}</span>
             </button>
 
             <button
@@ -346,7 +341,7 @@ export const SavingsPortfolioView: React.FC = () => {
               title={lang === 'bn' ? 'ব্যাংক ব্যালেন্স থেকে ডিপিএস বা ইন্সুরেন্স কিস্তি জমা দিন' : 'Pay Installment from BD Bank'}
             >
               <CreditCard className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>{lang === 'bn' ? 'ব্যাংক থেকে কিস্তি দিন' : 'Pay Installment'}</span>
+              <span>{lang === 'bn' ? 'কিস্তি দিন' : 'Pay Installment'}</span>
             </button>
 
             <button
@@ -354,7 +349,7 @@ export const SavingsPortfolioView: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors shadow-2xs cursor-pointer"
             >
               <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>{lang === 'bn' ? 'ব্যাংক থেকে সঞ্চয়ে ট্রান্সফার' : 'Transfer to Savings'}</span>
+              <span>{lang === 'bn' ? 'সঞ্চয়ে ট্রান্সফার' : 'Transfer'}</span>
             </button>
 
             <button
@@ -362,92 +357,69 @@ export const SavingsPortfolioView: React.FC = () => {
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 rounded-lg transition-colors cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
-              <span>{lang === 'bn' ? '+ নতুন ডিপিএস / ইন্সুরেন্স' : '+ New DPS / Insurance'}</span>
+              <span>{lang === 'bn' ? 'নতুন হিসাব' : 'New Account'}</span>
             </button>
           </div>
         </div>
 
-        {/* Global Asset Statistics with Advanced Colors */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-5">
-          <div className="bg-linear-to-br from-indigo-50 via-purple-50/70 to-indigo-100/50 dark:from-indigo-950/60 dark:via-purple-950/40 dark:to-slate-900 rounded-xl p-4 border border-indigo-200 dark:border-indigo-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-indigo-950 dark:text-indigo-200 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <PiggyBank className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                <span>{lang === 'bn' ? 'মোট ডিপিএস সঞ্চয়' : 'Total DPS Savings'}</span>
-              </span>
-              <span className="text-[10px] bg-indigo-200/80 dark:bg-indigo-900/70 text-indigo-900 dark:text-indigo-200 px-1.5 py-0.2 rounded font-mono font-bold">DPS</span>
+        {/* Global Asset Statistics */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 pt-6">
+          <div className="bg-linear-to-br from-indigo-50 via-purple-50/70 to-indigo-100/50 dark:from-indigo-950/60 dark:via-purple-950/40 dark:to-slate-900 rounded-xl p-5 border border-indigo-200 dark:border-indigo-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-bold text-indigo-950 dark:text-indigo-200 tracking-wide flex items-center gap-1.5">
+              <PiggyBank className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <span>{lang === 'bn' ? 'মোট ডিপিএস' : 'Total DPS'}</span>
             </p>
-            <p className="text-2xl font-black text-indigo-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-2xl font-black text-indigo-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalDps, 'BDT', lang)}
             </p>
-            <p className="text-[11px] text-indigo-700 dark:text-indigo-300 mt-1 font-medium">
-              {data.savingsAccounts.filter((s) => s.type === 'dps').length} {lang === 'bn' ? 'টি একাউন্ট' : 'accounts'} · {lang === 'bn' ? 'কিস্তি:' : 'Paid:'} {formatNumber(totalDpsInstallments, lang)}/{formatNumber(totalDpsTargetInstallments, lang)}
+            <p className="text-[11px] text-indigo-700 dark:text-indigo-300 mt-1.5 font-medium">
+              {data.savingsAccounts.filter((s) => s.type === 'dps').length} {lang === 'bn' ? 'টি হিসাব' : 'accounts'} · {formatNumber(totalDpsInstallments, lang)}/{formatNumber(totalDpsTargetInstallments, lang)}
             </p>
           </div>
 
-          <div className="bg-linear-to-br from-emerald-50 via-teal-50/70 to-emerald-100/50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900 rounded-xl p-4 border border-emerald-200 dark:border-emerald-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-emerald-950 dark:text-emerald-200 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>{lang === 'bn' ? 'মোট ইন্সুরেন্স জমা' : 'Total Insurance'}</span>
-              </span>
-              <span className="text-[10px] bg-emerald-200/80 dark:bg-emerald-900/70 text-emerald-900 dark:text-emerald-200 px-1.5 py-0.2 rounded font-mono font-bold">INS</span>
+          <div className="bg-linear-to-br from-emerald-50 via-teal-50/70 to-emerald-100/50 dark:from-emerald-950/60 dark:via-teal-950/40 dark:to-slate-900 rounded-xl p-5 border border-emerald-200 dark:border-emerald-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-bold text-emerald-950 dark:text-emerald-200 tracking-wide flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span>{lang === 'bn' ? 'মোট ইন্সুরেন্স' : 'Total Insurance'}</span>
             </p>
-            <p className="text-2xl font-black text-emerald-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-2xl font-black text-emerald-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalInsurance, 'BDT', lang)}
             </p>
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1 font-medium">
-              {data.savingsAccounts.filter((s) => s.type === 'insurance').length} {lang === 'bn' ? 'টি পলিসি' : 'policies'} · {lang === 'bn' ? 'কিস্তি:' : 'Paid:'} {formatNumber(totalInsuranceInstallments, lang)}/{formatNumber(totalInsuranceTargetInstallments, lang)}
+            <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-1.5 font-medium">
+              {data.savingsAccounts.filter((s) => s.type === 'insurance').length} {lang === 'bn' ? 'টি পলিসি' : 'policies'} · {formatNumber(totalInsuranceInstallments, lang)}/{formatNumber(totalInsuranceTargetInstallments, lang)}
             </p>
           </div>
 
-          <div className="bg-linear-to-br from-cyan-50 via-blue-50/70 to-cyan-100/50 dark:from-cyan-950/60 dark:via-blue-950/40 dark:to-slate-900 rounded-xl p-4 border border-cyan-200 dark:border-cyan-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-cyan-950 dark:text-cyan-200 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <Landmark className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400 shrink-0" />
-                <span>{lang === 'bn' ? '৩টি ব্যাংক ব্যালেন্স' : 'Liquid Bank Balance'}</span>
-              </span>
-              <span className="text-[10px] bg-cyan-200/80 dark:bg-cyan-900/70 text-cyan-900 dark:text-cyan-200 px-1.5 py-0.2 rounded font-mono font-bold">BANKS</span>
+          <div className="bg-linear-to-br from-cyan-50 via-blue-50/70 to-cyan-100/50 dark:from-cyan-950/60 dark:via-blue-950/40 dark:to-slate-900 rounded-xl p-5 border border-cyan-200 dark:border-cyan-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-bold text-cyan-950 dark:text-cyan-200 tracking-wide flex items-center gap-1.5">
+              <Landmark className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400 shrink-0" />
+              <span>{lang === 'bn' ? 'ব্যাংক ব্যালেন্স' : 'Bank Balance'}</span>
             </p>
-            <p className="text-2xl font-black text-cyan-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-2xl font-black text-cyan-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalBanks, 'BDT', lang)}
             </p>
-            <p className="text-[11px] text-cyan-700 dark:text-cyan-300 mt-1 font-medium">
-              {lang === 'bn' ? 'চলতি ব্যাংক অ্যাকাউন্টে জমা' : 'Available in banks'}
-            </p>
           </div>
 
-          <div className="bg-linear-to-br from-amber-50 via-orange-50/70 to-yellow-100/50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900 rounded-xl p-4 border border-amber-200 dark:border-amber-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-amber-950 dark:text-amber-200 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <TrendingUp className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
-                <span>{lang === 'bn' ? 'সর্বমোট সম্পদ (Net Savings)' : 'Total Net Savings'}</span>
-              </span>
-              <span className="text-[10px] bg-amber-200/80 dark:bg-amber-900/70 text-amber-950 dark:text-amber-200 px-1.5 py-0.2 rounded font-mono font-bold">TOTAL</span>
+          <div className="bg-linear-to-br from-amber-50 via-orange-50/70 to-yellow-100/50 dark:from-amber-950/60 dark:via-orange-950/40 dark:to-slate-900 rounded-xl p-5 border border-amber-200 dark:border-amber-800/60 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-bold text-amber-950 dark:text-amber-200 tracking-wide flex items-center gap-1.5">
+              <TrendingUp className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0" />
+              <span>{lang === 'bn' ? 'সর্বমোট সম্পদ' : 'Total Net Savings'}</span>
             </p>
-            <p className="text-2xl font-black text-amber-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-2xl font-black text-amber-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(grandTotal, 'BDT', lang)}
-            </p>
-            <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-1 font-medium">
-              {lang === 'bn' ? 'ব্যাংক + ডিপিএস + ইন্সুরেন্স' : 'Banks + DPS + Insurance'}
             </p>
           </div>
         </div>
       </div>
 
       {/* DPS Accounts Section */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <PiggyBank className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-            <span>{lang === 'bn' ? 'ব্যাংক ডিপিএস হিসাবসমূহ (Bank DPS Schemes)' : 'Bank DPS Accounts'}</span>
-          </h3>
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            {lang === 'bn' ? 'প্রতি মাসের কিস্তি ব্যাংক থেকে ডেবিট হয়' : 'Monthly savings transfers'}
-          </span>
-        </div>
+      <div className="space-y-4">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <PiggyBank className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+          <span>{lang === 'bn' ? 'ব্যাংক ডিপিএস হিসাব' : 'Bank DPS Accounts'}</span>
+        </h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {data.savingsAccounts
             .filter((s) => s.type === 'dps')
             .map((dps) => {

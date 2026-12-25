@@ -1946,13 +1946,13 @@ export const ReportsView: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* 1. Header Toolbar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 border border-slate-200/90 dark:border-slate-800 shadow-xs no-print transition-colors">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/90 dark:border-slate-800 shadow-xs no-print transition-colors">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-              {lang === 'bn' ? 'আর্থিক রিপোর্ট ও অডিট অ্যানালিটিক্স' : 'Financial Reports & Audit Analytics'}
+              {lang === 'bn' ? 'আর্থিক রিপোর্ট' : 'Financial Reports'}
             </h1>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-1">
               <span>
@@ -2033,7 +2033,7 @@ export const ReportsView: React.FC = () => {
         </div>
 
         {/* View Mode Segmented Controls */}
-        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
+        <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/90 rounded-xl flex-wrap">
             <button
               onClick={() => setActiveTab('all')}
@@ -2043,7 +2043,7 @@ export const ReportsView: React.FC = () => {
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {lang === 'bn' ? 'সব রিপোর্ট ও খতিয়ান' : 'All Ledger Records'}
+              {lang === 'bn' ? 'সব খতিয়ান' : 'All Ledger'}
             </button>
             <button
               onClick={() => setActiveTab('overview')}
@@ -2053,7 +2053,7 @@ export const ReportsView: React.FC = () => {
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {lang === 'bn' ? 'সার্বিক বিশ্লেষণ (Analytics)' : 'Visual Analytics'}
+              {lang === 'bn' ? 'বিশ্লেষণ' : 'Analytics'}
             </button>
             <button
               onClick={() => setActiveTab('unpaid')}
@@ -2064,7 +2064,7 @@ export const ReportsView: React.FC = () => {
               }`}
             >
               <Clock className="w-3 h-3 text-amber-600 dark:text-amber-400" />
-              <span>{lang === 'bn' ? 'বকেয়া ও লোন পর্যবেক্ষণ' : 'Unpaid & Loans'}</span>
+              <span>{lang === 'bn' ? 'বকেয়া ও লোন' : 'Unpaid & Loans'}</span>
               {totals.pendingBillsCount > 0 && (
                 <span className="font-mono text-[10px] bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 px-1.5 rounded-full font-bold">
                   {totals.pendingBillsCount}

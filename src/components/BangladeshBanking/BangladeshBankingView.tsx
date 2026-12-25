@@ -366,7 +366,7 @@ export const BangladeshBankingView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Official Print Statement Header */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6 bg-white">
         <div className="flex justify-between items-start">
@@ -386,22 +386,15 @@ export const BangladeshBankingView: React.FC = () => {
       </div>
 
       {/* Top Banner & KPI Strip */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs no-print transition-colors">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                <Landmark className="w-4 h-4" />
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {lang === 'bn' ? 'বাংলাদেশের ব্যাংকের হিসাব বিবরনী' : 'Bangladesh Bank Accounts Statement'}
-              </h2>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Landmark className="w-4 h-4" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn'
-                ? 'সকল ব্যাংক অ্যাকাউন্ট, ক্যাটাগরি অনুযায়ী আয়-ব্যয় এবং ডিপিএস/ইন্সুরেন্স ফান্ড ট্রান্সফার'
-                : 'Bank accounts with category-wise inflows, outflows, and savings transfers'}
-            </p>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'বাংলাদেশ ব্যাংক হিসাব' : 'Bangladesh Banks'}
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -446,63 +439,54 @@ export const BangladeshBankingView: React.FC = () => {
           </div>
         </div>
 
-        {/* Global KPIs with Advanced Modern Colors */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-5">
-          <div className="bg-linear-to-br from-emerald-50 via-teal-50/70 to-emerald-100/50 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/30 rounded-xl p-4 border border-emerald-200 dark:border-emerald-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider flex items-center justify-between">
-              <span>{lang === 'bn' ? 'সর্বমোট ব্যাংক ব্যালেন্স' : 'Total Bank Balance'}</span>
+        {/* Global KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 pt-6">
+          <div className="bg-linear-to-br from-emerald-50 via-teal-50/70 to-emerald-100/50 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/30 rounded-2xl p-5 border border-emerald-200/80 dark:border-emerald-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
+              <span>{lang === 'bn' ? 'মোট ব্যালেন্স' : 'Total Balance'}</span>
               <Landmark className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             </p>
-            <p className="text-xl sm:text-2xl font-black text-emerald-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-emerald-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalBalance, 'BDT', lang)}
             </p>
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">
-              {lang === 'bn' ? `${data.banks.length}টি ব্যাংকে মোট জমা স্থিতি` : `Across ${data.banks.length} bank accounts`}
+            <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 font-medium mt-1.5">
+              {data.banks.length} {lang === 'bn' ? 'টি ব্যাংক' : 'accounts'}
             </p>
           </div>
 
-          <div className="bg-linear-to-br from-blue-50 via-indigo-50/70 to-blue-100/50 dark:from-blue-950/60 dark:via-slate-900 dark:to-indigo-950/30 rounded-xl p-4 border border-blue-200 dark:border-blue-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-blue-900 dark:text-blue-300 uppercase tracking-wider flex items-center justify-between">
-              <span>{lang === 'bn' ? 'মোট জমা ও ইনফ্লো' : 'Total Inflow'}</span>
+          <div className="bg-linear-to-br from-blue-50 via-indigo-50/70 to-blue-100/50 dark:from-blue-950/60 dark:via-slate-900 dark:to-indigo-950/30 rounded-2xl p-5 border border-blue-200/80 dark:border-blue-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-semibold text-blue-800 dark:text-blue-300 flex items-center justify-between">
+              <span>{lang === 'bn' ? 'মোট জমা' : 'Total Inflow'}</span>
               <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             </p>
-            <p className="text-xl sm:text-2xl font-black text-blue-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-blue-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalIncome, 'BDT', lang)}
             </p>
-            <p className="text-[11px] text-blue-700 dark:text-blue-400 font-medium mt-1">
-              {lang === 'bn' ? 'রেমিট্যান্স ও অন্যান্য মোট জমা' : 'Remittance & all deposits'}
-            </p>
           </div>
 
-          <div className="bg-linear-to-br from-rose-50 via-pink-50/70 to-rose-100/50 dark:from-rose-950/60 dark:via-slate-900 dark:to-rose-950/30 rounded-xl p-4 border border-rose-200 dark:border-rose-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-rose-900 dark:text-rose-300 uppercase tracking-wider flex items-center justify-between">
-              <span>{lang === 'bn' ? 'মোট সরাসরি খরচ' : 'Total Outflow'}</span>
+          <div className="bg-linear-to-br from-rose-50 via-pink-50/70 to-rose-100/50 dark:from-rose-950/60 dark:via-slate-900 dark:to-rose-950/30 rounded-2xl p-5 border border-rose-200/80 dark:border-rose-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-semibold text-rose-800 dark:text-rose-300 flex items-center justify-between">
+              <span>{lang === 'bn' ? 'মোট খরচ' : 'Total Outflow'}</span>
               <TrendingDown className="w-4 h-4 text-rose-600 dark:text-rose-400" />
             </p>
-            <p className="text-xl sm:text-2xl font-black text-rose-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-rose-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalExpense, 'BDT', lang)}
-            </p>
-            <p className="text-[11px] text-rose-700 dark:text-rose-400 font-medium mt-1">
-              {lang === 'bn' ? 'পারিবারিক ও দৈনন্দিন খরচ' : 'Direct expenses paid'}
             </p>
           </div>
 
-          <div className="bg-linear-to-br from-purple-50 via-fuchsia-50/70 to-indigo-100/50 dark:from-purple-950/60 dark:via-slate-900 dark:to-indigo-950/30 rounded-xl p-4 border border-purple-200 dark:border-purple-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
-            <p className="text-[11px] font-bold text-purple-900 dark:text-purple-300 uppercase tracking-wider flex items-center justify-between">
-              <span>{lang === 'bn' ? 'ডিপিএস/ইন্সুরেন্স সঞ্চয়' : 'Sent to Savings'}</span>
+          <div className="bg-linear-to-br from-purple-50 via-fuchsia-50/70 to-indigo-100/50 dark:from-purple-950/60 dark:via-slate-900 dark:to-indigo-950/30 rounded-2xl p-5 border border-purple-200/80 dark:border-purple-800/70 shadow-2xs hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+            <p className="text-[11px] font-semibold text-purple-800 dark:text-purple-300 flex items-center justify-between">
+              <span>{lang === 'bn' ? 'সঞ্চয়ে ট্রান্সফার' : 'Sent to Savings'}</span>
               <PiggyBank className="w-4 h-4 text-purple-600 dark:text-purple-400" />
             </p>
-            <p className="text-xl sm:text-2xl font-black text-purple-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-purple-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalTransferredToSavings, 'BDT', lang)}
-            </p>
-            <p className="text-[11px] text-purple-700 dark:text-purple-400 font-medium mt-1">
-              {lang === 'bn' ? 'ব্যাংক থেকে সঞ্চয়ে ট্রান্সফার' : 'Bank to DPS/Insurance'}
             </p>
           </div>
         </div>
 
         {/* Clean Segmented Sub-Tab Strip */}
-        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl border border-slate-200/80 dark:border-slate-700/80">
             <button
               type="button"

@@ -175,25 +175,16 @@ export const DashboardCharts: React.FC = () => {
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <section className="space-y-3 pt-2">
+    <section className="space-y-5">
       {/* Section Header & Currency Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200/80 dark:border-slate-800 pb-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shadow-2xs shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+        <div className="flex items-center gap-3">
+          <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
             <BarChart3 className="w-4 h-4" />
           </div>
-          <div>
-            <h2 className="text-base font-bold text-slate-900 dark:text-white leading-tight">
-              {lang === 'bn'
-                ? 'আয়-ব্যয় বিশ্লেষণ ও খরচের অনুপাত'
-                : 'Financial Analytics & Expense Ratio'}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {lang === 'bn'
-                ? 'বিগত ৬ মাসের মাসভিত্তিক আয় বনাম ব্যয় এবং খাতওয়ারী খরচের চিত্র'
-                : '6-month income vs expense trends and category expense breakdown'}
-            </p>
-          </div>
+          <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            {lang === 'bn' ? 'আয়-ব্যয় বিশ্লেষণ' : 'Financial Analytics'}
+          </h2>
         </div>
 
         {/* Currency Switcher */}
@@ -224,34 +215,36 @@ export const DashboardCharts: React.FC = () => {
       </div>
 
       {/* Charts 2-Column Responsive Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* CHART 1: Monthly Income vs Expense Bar Chart (7 cols) */}
-        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between">
-          <div className="flex flex-wrap items-start justify-between gap-2 mb-4">
+        <div className="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
             <div>
               <div className="flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? 'মাসভিত্তিক আয় বনাম ব্যয়' : 'Monthly Income vs Expense'}
+                  {lang === 'bn' ? 'মাসভিত্তিক আয়-ব্যয়' : 'Monthly Income vs Expense'}
                 </h3>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {activeMonthDetail
-                  ? `${activeMonthDetail.label} · ${lang === 'bn' ? 'আয়' : 'In'}: ${formatCurrency(
-                      activeMonthDetail.income,
-                      chartCurrency,
-                      lang,
-                      isPrivacyMode
-                    )} | ${lang === 'bn' ? 'ব্যয়' : 'Out'}: ${formatCurrency(
-                      activeMonthDetail.expense,
-                      chartCurrency,
-                      lang,
-                      isPrivacyMode
-                    )}`
-                  : lang === 'bn'
-                  ? `সর্বশেষ ৬ মাস (${chartCurrency}) • বার-এর উপর হোভার করুন`
-                  : `Last 6 months (${chartCurrency}) • Hover bars for details`}
-              </p>
+              {activeMonthDetail ? (
+                <p className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 mt-1">
+                  {`${activeMonthDetail.label} · ${lang === 'bn' ? 'আয়' : 'In'}: ${formatCurrency(
+                    activeMonthDetail.income,
+                    chartCurrency,
+                    lang,
+                    isPrivacyMode
+                  )} · ${lang === 'bn' ? 'ব্যয়' : 'Out'}: ${formatCurrency(
+                    activeMonthDetail.expense,
+                    chartCurrency,
+                    lang,
+                    isPrivacyMode
+                  )}`}
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  {lang === 'bn' ? `সর্বশেষ ৬ মাস · ${chartCurrency}` : `Last 6 months · ${chartCurrency}`}
+                </p>
+              )}
             </div>
 
             {/* Clean Chart Legend */}
@@ -435,20 +428,13 @@ export const DashboardCharts: React.FC = () => {
         </div>
 
         {/* CHART 2: Category-wise Expense Ratio Donut Chart (5 cols) */}
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-xs transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <PieChart className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                  {lang === 'bn' ? 'খাত অনুযায়ী খরচের অনুপাত' : 'Expense by Category'}
-                </h3>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {lang === 'bn'
-                  ? `শীর্ষ খাতসমূহ (${chartCurrency})`
-                  : `Top expense categories (${chartCurrency})`}
-              </p>
+        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs transition-all duration-150 hover:border-slate-300 dark:hover:border-slate-700 flex flex-col justify-between">
+          <div className="flex items-center justify-between gap-3 mb-5">
+            <div className="flex items-center gap-2 min-w-0">
+              <PieChart className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                {lang === 'bn' ? 'খাতভিত্তিক খরচ' : 'Expense by Category'}
+              </h3>
             </div>
 
             {/* Period Toggle */}

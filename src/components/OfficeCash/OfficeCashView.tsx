@@ -762,7 +762,7 @@ export const OfficeCashView: React.FC = () => {
   const validOpeningPreview = !isNaN(parsedOpeningNum) && parsedOpeningNum > 0 ? parsedOpeningNum : 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Official Print Header (Print / PDF only) */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6 bg-white text-slate-900">
         <div className="flex justify-between items-start">
@@ -804,21 +804,14 @@ export const OfficeCashView: React.FC = () => {
       {/* 1. Unified Single-Elevation Header, Toolbar & 4-Column Metric Strip */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden no-print transition-colors">
         {/* Top Header Row: Title + Period Mode Switcher */}
-        <div className="px-5 py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
-              <Banknote className="w-5 h-5" />
+        <div className="px-5 sm:px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <Banknote className="w-4 h-4" />
             </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
-                {lang === 'bn' ? 'অফিস ডেইলি ক্যাশ' : 'Office Daily Cash'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                {lang === 'bn'
-                  ? 'পূর্বের জের, অ্যাকাউন্টস থেকে কার বাবদ কত ক্যাশ গ্রহণ এবং খরচের সহজ হিসাব'
-                  : 'Track daily opening cash, accounts cash handovers by party, and cash expenses'}
-              </p>
-            </div>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+              {lang === 'bn' ? 'অফিস ডেইলি ক্যাশ' : 'Office Daily Cash'}
+            </h2>
           </div>
 
           {/* Clean Period Selector: Date | Month | All */}
@@ -894,7 +887,7 @@ export const OfficeCashView: React.FC = () => {
         </div>
 
         {/* Organized Action Toolbar Strip */}
-        <div className="px-5 py-3 bg-slate-50/60 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="px-5 sm:px-6 py-3.5 bg-slate-50/60 dark:bg-slate-900/60 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Left: Slip, WhatsApp, Print, CSV */}
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -957,96 +950,82 @@ export const OfficeCashView: React.FC = () => {
           </div>
         </div>
 
-        {/* 4-Column Clean Metric Strip (No Nested Cards) */}
+        {/* 4-Column Clean Metric Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
           {/* Col 1: Opening Cash Balance */}
-          <div className="p-5">
+          <div className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {filterMode === 'day'
-                  ? lang === 'bn' ? 'পূর্বের / প্রারম্ভিক জের' : 'Opening Cash'
-                  : filterMode === 'month'
-                  ? lang === 'bn' ? 'পূর্বের / প্রারম্ভিক জের' : 'Opening Cash'
-                  : lang === 'bn' ? 'প্রারম্ভিক জের' : 'Initial Balance'}
+                {lang === 'bn' ? 'প্রারম্ভিক জের' : 'Opening Cash'}
               </span>
               <button
                 type="button"
                 onClick={openCreateOpeningModal}
                 className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 border border-indigo-200/80 dark:border-indigo-800/60 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                title={lang === 'bn' ? 'শুরুতে হাতে থাকা ক্যাশ (Opening Balance) যোগ করুন' : 'Enter Opening Balance'}
+                title={lang === 'bn' ? 'প্রারম্ভিক জের যোগ করুন' : 'Enter Opening Balance'}
               >
                 <Plus className="w-3 h-3" />
-                <span>{lang === 'bn' ? 'জের এন্ট্রি' : 'Opening'}</span>
+                <span>{lang === 'bn' ? 'জের' : 'Set'}</span>
               </button>
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-2">
+            <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-2.5">
               {formatAmt(periodSummary.openingBalance)}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {filterMode === 'all'
-                ? lang === 'bn' ? 'শুরুতে হাতে থাকা প্রারম্ভিক ক্যাশ' : 'Recorded starting cash balance'
-                : lang === 'bn'
-                ? `${periodDisplayLabel} · আগের হিসাব থেকে আগত`
-                : `${periodDisplayLabel} · Carried forward`}
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
+              {filterMode === 'all' ? (lang === 'bn' ? 'শুরুতে হাতে ক্যাশ' : 'Starting cash') : periodDisplayLabel}
             </p>
           </div>
 
-          {/* Col 2: Cash Received from Accounts (+) */}
-          <div className="p-5">
+          {/* Col 2: Cash Received from Accounts */}
+          <div className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                {lang === 'bn' ? 'অ্যাকাউন্টস ক্যাশ গ্রহণ (+)' : 'Cash Received (+)'}
+                {lang === 'bn' ? 'ক্যাশ গ্রহণ' : 'Cash In'}
               </span>
-              <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                 {periodSummary.cashInCount} {lang === 'bn' ? 'স্লিপ' : 'slips'}
               </span>
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-2">
+            <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-2.5">
               {isPrivacyMode ? '••••• KD' : `+${periodSummary.totalCashIn.toFixed(3)} KD`}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn' ? 'অ্যাকাউন্টস থেকে বুঝে পাওয়া নগদ' : 'Handed over by Accounts'}
             </p>
           </div>
 
-          {/* Col 3: Expenses Paid from Cash (-) */}
-          <div className="p-5">
+          {/* Col 3: Expenses Paid from Cash */}
+          <div className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-                {lang === 'bn' ? 'ক্যাশ থেকে খরচ (-)' : 'Cash Expenses (-)'}
+                {lang === 'bn' ? 'ক্যাশ খরচ' : 'Expenses'}
               </span>
-              <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                 {periodSummary.expenseCount} {lang === 'bn' ? 'ভাউচার' : 'vouchers'}
               </span>
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400 mt-2">
+            <p className="text-2xl font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400 mt-2.5">
               {isPrivacyMode ? '••••• KD' : `-${periodSummary.totalExpense.toFixed(3)} KD`}
-            </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn' ? 'হাতের ক্যাশ থেকে পরিশোধিত খরচ' : 'Spent directly from cash in hand'}
             </p>
           </div>
 
-          {/* Col 4: Closing Cash in Hand (Focal Anchor) */}
-          <div className="p-5 bg-slate-50/80 dark:bg-slate-800/40">
+          {/* Col 4: Closing Cash in Hand */}
+          <div className="p-5 sm:p-6 bg-slate-50/80 dark:bg-slate-800/40">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'হাতে অবশিষ্ট ক্যাশ (Closing)' : 'Closing Cash in Hand'}
+                {lang === 'bn' ? 'হাতে ক্যাশ' : 'Closing Cash'}
               </span>
               <span
-                className={`text-[11px] font-mono font-bold ${
+                className={`text-[11px] font-bold ${
                   periodSummary.closingBalance >= 0
                     ? 'text-indigo-700 dark:text-indigo-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
                 {periodSummary.closingBalance >= 0
-                  ? lang === 'bn' ? 'হাতে জমা' : 'IN HAND'
+                  ? lang === 'bn' ? 'জমা' : 'IN HAND'
                   : lang === 'bn' ? 'ঘাটতি' : 'DEFICIT'}
               </span>
             </div>
             <p
-              className={`text-2xl sm:text-3xl font-extrabold font-mono tabular-nums mt-2 tracking-tight ${
+              className={`text-2xl sm:text-3xl font-extrabold font-mono tabular-nums mt-2.5 tracking-tight ${
                 periodSummary.closingBalance >= 0
                   ? 'text-indigo-700 dark:text-indigo-400'
                   : 'text-rose-600 dark:text-rose-400'
@@ -1054,15 +1033,12 @@ export const OfficeCashView: React.FC = () => {
             >
               {formatAmt(periodSummary.closingBalance)}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn' ? 'পূর্বের জের + গ্রহণ − খরচ' : 'Opening + Cash In − Expenses'}
-            </p>
           </div>
         </div>
       </div>
 
       {/* 2. Clean 1:3 Asymmetric Split: Party Breakdown & Chronological Cashbook */}
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-7">
         {/* Left: Party / Purpose Breakdown (Click to filter ledger) */}
         <div className="lg:col-span-1 no-print">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">

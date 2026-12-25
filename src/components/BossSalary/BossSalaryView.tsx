@@ -742,7 +742,7 @@ export const BossSalaryView: React.FC = () => {
       : allTimeRemainingBalance - validLoanPreviewNum;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Official Print Statement Header (Visible only in print / PDF generation) */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6">
         <div className="flex justify-between items-start">
@@ -791,23 +791,16 @@ export const BossSalaryView: React.FC = () => {
       </div>
 
       {/* Top Banner & Control Zone */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs no-print transition-colors">
         {/* Top Header Row: Title + Month Selector */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
-              <Briefcase className="w-5 h-5" />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center shrink-0">
+              <Briefcase className="w-4 h-4" />
             </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
-                {lang === 'bn' ? 'শাকের ভাই এর বেতন হিসাব' : 'Shaker Bhai Salary & Expense Ledger'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                {lang === 'bn'
-                  ? 'মাসিক বেতন জমা, দৈনিক খরচ এবং অবশিষ্ট নগদ ব্যালেন্সের হিসাব ও স্টেটমেন্ট'
-                  : 'Monthly salary received, daily expenses, and remaining cash balance'}
-              </p>
-            </div>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+              {lang === 'bn' ? 'শাকের ভাই বেতন' : 'Shaker Bhai Salary'}
+            </h2>
           </div>
 
           {/* Smart Month Filter Picker */}
@@ -835,7 +828,7 @@ export const BossSalaryView: React.FC = () => {
         </div>
 
         {/* Organized Action & Report Toolbar */}
-        <div className="pt-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="pt-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Left Group: Statement, WhatsApp & Print/PDF */}
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -892,128 +885,114 @@ export const BossSalaryView: React.FC = () => {
         </div>
 
         {/* 4 Core Financial Balance KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 pt-5">
-          {/* Card 1: Total Salary Deposited (+ Loan Returns) */}
-          <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white rounded-2xl p-4.5 border border-emerald-400/30 shadow-md shadow-emerald-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 pt-6">
+          {/* Card 1: Total Salary Deposited */}
+          <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white rounded-2xl p-5 sm:p-6 border border-emerald-400/30 shadow-md shadow-emerald-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-emerald-100 text-[11px] font-bold uppercase tracking-wider">
-                <span>{lang === 'bn' ? 'বেতন জমা প্রাপ্তি (+)' : 'Salary Deposited (+)'}</span>
-                <span className="text-[10px] bg-white/20 text-white px-2 py-0.5 rounded-full font-mono backdrop-blur-xs">
-                  {selectedMonth === 'all' ? (lang === 'bn' ? 'সর্বমোট' : 'ALL') : selectedMonth}
+              <div className="flex items-center justify-between text-emerald-100 text-[11px] font-semibold">
+                <span>{lang === 'bn' ? 'বেতন জমা' : 'Salary Deposited'}</span>
+                <span className="text-[11px] font-mono text-emerald-100/80">
+                  {selectedMonth === 'all' ? (lang === 'bn' ? 'সর্বমোট' : 'All') : selectedMonth}
                 </span>
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(totalDeposited, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-emerald-100/90 mt-2 font-medium">
+            <p className="text-[11px] text-emerald-100/85 mt-2.5 font-medium">
               {totalLoanReturned > 0
                 ? lang === 'bn'
-                  ? `✓ +লোন ফেরত আদায়: +${totalLoanReturned.toFixed(3)} KD`
-                  : `✓ +Loan Returned: +${totalLoanReturned.toFixed(3)} KD`
-                : currentMonthDeposits.length > 0
-                ? lang === 'bn'
-                  ? `✓ মোট ${currentMonthDeposits.length}টি জমা এন্ট্রি লিপিবদ্ধ`
-                  : `✓ ${currentMonthDeposits.length} deposit records`
-                : lang === 'bn'
-                ? 'এই মাসে এখনো বেতন রেকর্ড যোগ হয়নি'
-                : 'No deposit added for this month'}
+                  ? `লোন ফেরত +${totalLoanReturned.toFixed(3)} KD`
+                  : `Loan Return +${totalLoanReturned.toFixed(3)} KD`
+                : `${currentMonthDeposits.length} ${lang === 'bn' ? 'টি জমা এন্ট্রি' : 'deposits'}`}
             </p>
           </div>
 
-          {/* Card 2: Total Regular Expenses (-) */}
-          <div className="bg-linear-to-br from-rose-600 via-red-600 to-rose-800 text-white rounded-2xl p-4.5 border border-rose-400/30 shadow-md shadow-rose-500/15 flex flex-col justify-between">
+          {/* Card 2: Total Regular Expenses */}
+          <div className="bg-linear-to-br from-rose-600 via-red-600 to-rose-800 text-white rounded-2xl p-5 sm:p-6 border border-rose-400/30 shadow-md shadow-rose-500/15 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between text-rose-100 text-[11px] font-bold uppercase tracking-wider">
-                <span>{lang === 'bn' ? 'দৈনিক সাইট খরচ (-)' : 'Regular Expenses (-)'}</span>
+              <div className="flex items-center justify-between text-rose-100 text-[11px] font-semibold">
+                <span>{lang === 'bn' ? 'দৈনিক খরচ' : 'Expenses'}</span>
                 <TrendingDown className="w-4 h-4 text-rose-200" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(totalRegularExpenses, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-rose-100/90 mt-2 font-medium">
-              {lang === 'bn'
-                ? `⚡ মোট ${periodAllBossTransactions.filter((tx) => tx.type === 'expense' && tx.bossEntryKind !== 'loan_given').length}টি খরচের ভাউচার`
-                : `⚡ ${periodAllBossTransactions.filter((tx) => tx.type === 'expense' && tx.bossEntryKind !== 'loan_given').length} expense vouchers`}
+            <p className="text-[11px] text-rose-100/85 mt-2.5 font-medium">
+              {periodAllBossTransactions.filter((tx) => tx.type === 'expense' && tx.bossEntryKind !== 'loan_given').length}{' '}
+              {lang === 'bn' ? 'টি ভাউচার' : 'vouchers'}
             </p>
           </div>
 
-          {/* Card 3: Fund Loans Given (-) & Returned (+) */}
+          {/* Card 3: Fund Loans Given & Returned */}
           <button
             type="button"
             onClick={() =>
               handleOpenLoanModal(bossLoanSummary.totalAllOutstanding > 0 ? 'loan_return' : 'loan_given')
             }
-            className="text-left bg-linear-to-br from-amber-500 via-orange-600 to-amber-700 text-white rounded-2xl p-4.5 border border-amber-300/30 shadow-md shadow-amber-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between cursor-pointer"
+            className="text-left bg-linear-to-br from-amber-500 via-orange-600 to-amber-700 text-white rounded-2xl p-5 sm:p-6 border border-amber-300/30 shadow-md shadow-amber-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between cursor-pointer"
           >
             <div>
-              <div className="flex items-center justify-between text-amber-100 text-[11px] font-bold uppercase tracking-wider">
-                <span>{lang === 'bn' ? 'ফান্ড লোন পাওনা (বাকি)' : 'Active Fund Loans'}</span>
+              <div className="flex items-center justify-between text-amber-100 text-[11px] font-semibold">
+                <span>{lang === 'bn' ? 'বাকি লোন পাওনা' : 'Loans Due'}</span>
                 <HandCoins className="w-4 h-4 text-amber-100" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(bossLoanSummary.totalAllOutstanding, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-amber-100/95 mt-2 font-medium font-mono">
+            <p className="text-[11px] text-amber-100/90 mt-2.5 font-medium font-mono">
               {lang === 'bn'
-                ? `প্রদান (-): ${totalLoanGiven.toFixed(3)} • ফেরত (+): ${totalLoanReturned.toFixed(3)}`
-                : `Out (-): ${totalLoanGiven.toFixed(3)} • Rtn (+): ${totalLoanReturned.toFixed(3)}`}
+                ? `প্রদান ${totalLoanGiven.toFixed(3)} · ফেরত ${totalLoanReturned.toFixed(3)}`
+                : `Out ${totalLoanGiven.toFixed(3)} · Rtn ${totalLoanReturned.toFixed(3)}`}
             </p>
           </button>
 
           {/* Card 4: Exact Remaining Balance */}
           <div
-            className={`rounded-2xl p-4.5 border shadow-md flex flex-col justify-between text-white ${
+            className={`rounded-2xl p-5 sm:p-6 border shadow-md flex flex-col justify-between text-white ${
               remainingBalance >= 0
                 ? 'bg-linear-to-br from-indigo-600 via-blue-600 to-indigo-800 border-indigo-400/30 shadow-indigo-500/15'
                 : 'bg-linear-to-br from-amber-600 via-orange-600 to-red-700 border-amber-400/30 shadow-orange-500/15'
             }`}
           >
             <div>
-              <div className="flex items-center justify-between opacity-90 text-[11px] font-bold uppercase tracking-wider">
-                <span>{lang === 'bn' ? 'অবশিষ্ট ব্যালেন্স (হাতে ক্যাশ)' : 'Remaining Cash Balance'}</span>
+              <div className="flex items-center justify-between opacity-90 text-[11px] font-semibold">
+                <span>{lang === 'bn' ? 'হাতে ক্যাশ' : 'Cash in Hand'}</span>
                 <CheckCircle2 className="w-4 h-4 text-white" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(remainingBalance, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-white/90 mt-2 font-medium">
+            <p className="text-[11px] text-white/85 mt-2.5 font-medium">
               {selectedMonth !== 'all'
                 ? lang === 'bn'
-                  ? `আগের জের: ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD • জমা − খরচ`
-                  : `Prev: ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD • Net Cash`
+                  ? `আগের জের ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD`
+                  : `Prev ${previousOpeningBalance >= 0 ? '+' : ''}${previousOpeningBalance.toFixed(3)} KD`
                 : remainingBalance >= 0
                 ? lang === 'bn'
-                  ? '💼 জমা + লোন ফেরত − খরচ − লোন'
-                  : '💼 Deposit + Returns − Expenses − Loans'
+                  ? 'নিট অবশিষ্ট ক্যাশ'
+                  : 'Net cash available'
                 : lang === 'bn'
-                ? '⚠️ সতর্কতা: ব্যালেন্স মাইনাস হয়েছে!'
-                : '⚠️ Warning: Deficit balance'}
+                ? 'ব্যালেন্স ঘাটতি'
+                : 'Deficit balance'}
             </p>
           </div>
         </div>
       </div>
 
       {/* Shaker Bhai Fund Loans Tracker Section */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-4 sm:p-5 border border-amber-200/80 dark:border-amber-900/50 shadow-2xs no-print transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-amber-200/70 dark:border-amber-900/50 shadow-2xs no-print transition-colors">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'শাকের ভাই ফান্ড ও ব্যাংক কার্ড লোন ট্র্যাকার' : 'Shaker Bhai Cash & Bank Card Loan Tracker'}
-              </h3>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'ক্যাশ লোন ক্যাশ ব্যালেন্সে যোগ/বিয়োগ হয়; ব্যাংক কার্ড লোন ক্যাশের বাইরে শুধু ট্র্যাক হয়'
-                  : 'Cash loans affect Cash in Hand; Bank Card loans are tracking-only outside Cash'}
-              </p>
-            </div>
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              {lang === 'bn' ? 'লোন ট্র্যাকার' : 'Loan Tracker'}
+            </h3>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -1087,16 +1066,14 @@ export const BossSalaryView: React.FC = () => {
           </div>
         )}
 
-        {/* Person-wise Total Loan Summary (e.g. Emdad Bhai total, Kazi Juwel total) */}
+        {/* Person-wise Total Loan Summary */}
         {personTotalSummary.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+          <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>
-                  {lang === 'bn'
-                    ? 'ব্যক্তি অনুযায়ী মোট লোন (টোটাল হিসাব)'
-                    : 'Total Loan by Person'}
+                  {lang === 'bn' ? 'ব্যক্তিভিত্তিক মোট লোন' : 'Total by Person'}
                 </span>
               </h4>
               {selectedPersonFilter !== 'all' && (
@@ -1105,11 +1082,11 @@ export const BossSalaryView: React.FC = () => {
                   onClick={() => setSelectedPersonFilter('all')}
                   className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400 hover:underline cursor-pointer"
                 >
-                  {lang === 'bn' ? 'সব ব্যক্তি দেখান ✕' : 'Show All People ✕'}
+                  {lang === 'bn' ? 'সবাইকে দেখান ✕' : 'Show All ✕'}
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {personTotalSummary.map((p) => {
                 const isSelected = selectedPersonFilter === p.key;
                 const hasDue = p.totalRemaining > 0.0005;
@@ -1118,10 +1095,10 @@ export const BossSalaryView: React.FC = () => {
                     key={p.key}
                     type="button"
                     onClick={() => setSelectedPersonFilter(isSelected ? 'all' : p.key)}
-                    className={`text-left rounded-xl p-3 border transition-all cursor-pointer ${
+                    className={`text-left rounded-xl p-4 border transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-400 dark:border-indigo-600 ring-1 ring-indigo-400'
-                        : 'bg-slate-50/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-amber-400 dark:hover:border-amber-600'
+                        : 'bg-slate-50/70 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700 hover:border-amber-400 dark:hover:border-amber-600'
                     }`}
                     title={
                       lang === 'bn'
@@ -1177,43 +1154,41 @@ export const BossSalaryView: React.FC = () => {
 
         {/* Section label for Individual Loans below */}
         {filteredIndividualLoans.length > 0 && (
-          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
             <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
               {selectedPersonFilter !== 'all'
-                ? lang === 'bn'
-                  ? `${filteredIndividualLoans[0]?.origin.name} — আলাদা লোন তালিকা (${filteredIndividualLoans.length})`
-                  : `${filteredIndividualLoans[0]?.origin.name} — Individual Loans (${filteredIndividualLoans.length})`
+                ? `${filteredIndividualLoans[0]?.origin.name} (${filteredIndividualLoans.length})`
                 : lang === 'bn'
-                ? `আলাদা আলাদা লোন তালিকা (${filteredIndividualLoans.length})`
-                : `Individual Loans List (${filteredIndividualLoans.length})`}
+                ? `আলাদা লোন তালিকা (${filteredIndividualLoans.length})`
+                : `Individual Loans (${filteredIndividualLoans.length})`}
             </h4>
           </div>
         )}
 
         {filteredIndividualLoans.length === 0 ? (
-          <div className="py-5 text-center text-xs text-slate-500 dark:text-slate-400">
+          <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
             {loanTrackerFilter === 'bank_card'
               ? lang === 'bn'
-                ? 'এখনো ব্যাংক কার্ড থেকে কোনো লোন এন্ট্রি নেই। "লোন দিন" বাটনে ক্লিক করে ড্রপডাউন থেকে ব্যাংক কার্ড সিলেক্ট করুন।'
-                : 'No Bank Card loans recorded yet. Click "Give Loan" and choose Bank Card from the dropdown.'
+                ? 'কোনো ব্যাংক কার্ড লোন নেই।'
+                : 'No Bank Card loans recorded yet.'
               : lang === 'bn'
-              ? 'এখনো এই অ্যাকাউন্ট থেকে কাউকে লোন দেওয়া হয়নি। উপরে "লোন দিন" বাটনে ক্লিক করে প্রথম লোন এন্ট্রি দিন।'
-              : 'No fund loans recorded yet. Click "Give Loan" to record a loan from this account.'}
+              ? 'কোনো লোন রেকর্ড নেই।'
+              : 'No fund loans recorded yet.'}
           </div>
         ) : (
-          <div className="mt-2.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="mt-3.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredIndividualLoans.map((loan) => {
               const b = loan.origin;
               const hasDue = loan.remaining > 0.0005;
               const isOverReturned = loan.remaining < -0.0005;
               const isPartial = loan.status === 'partial';
               const isCardOnly = b.source === 'bank_card';
-              const purposeLabel = b.note.trim() || (lang === 'bn' ? 'সাধারণ লোন (উদ্দেশ্য লেখা হয়নি)' : 'General Loan');
+              const purposeLabel = b.note.trim() || (lang === 'bn' ? 'সাধারণ লোন' : 'General Loan');
 
               return (
                 <div
                   key={b.id}
-                  className={`rounded-xl p-3.5 border transition-colors ${
+                  className={`rounded-xl p-4 sm:p-5 border transition-colors ${
                     isCardOnly && hasDue
                       ? 'bg-sky-50/60 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800/70'
                       : hasDue

@@ -389,7 +389,7 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Printable Report Header */}
       <div className="hidden print:block mb-6 p-4 border-b border-slate-300">
         <div className="text-center">
@@ -410,24 +410,15 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
       </div>
 
       {/* Control Banner & Quick Stats */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 rounded-lg text-rose-700 dark:text-rose-400 shrink-0">
-                <Handshake className="w-5 h-5" />
-              </span>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? 'Personal Payable Loan (ব্যক্তিগত দেনা লোন)' : 'Personal Payable Loan Ledger'}
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {lang === 'bn'
-                    ? 'ব্যক্তিগত প্রয়োজনে কারো কাছ থেকে দিনার লোন নিলে এন্ট্রি রাখুন। টাকা পরিশোধ করলে তাদের অ্যাকাউন্ট থেকে মাইনাস হবে।'
-                    : 'Track dinar borrowed from others. Repayments automatically deduct from individual lender accounts.'}
-                </p>
-              </div>
-            </div>
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs no-print">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-3">
+            <span className="w-9 h-9 bg-rose-50 dark:bg-rose-950/60 border border-rose-200/80 dark:border-rose-800/60 rounded-xl text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <Handshake className="w-4 h-4" />
+            </span>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              {lang === 'bn' ? 'ব্যক্তিগত দেনা লোন' : 'Payable Loans'}
+            </h3>
           </div>
 
           {/* Action Buttons */}
@@ -475,64 +466,51 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
           </div>
         </div>
 
-        {/* Clear Notice Rule */}
-        <div className="mt-3 px-3.5 py-2 bg-rose-50/70 dark:bg-rose-950/35 border border-rose-200/80 dark:border-rose-800/50 rounded-lg flex items-center gap-2 text-xs text-rose-900 dark:text-rose-200 font-medium">
-          <ShieldCheck className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-          <span>
-            {lang === 'bn'
-              ? 'ব্যক্তিভিত্তিক হিসাব: যাদের কাছ থেকে লোন নেওয়া হবে তাদের নামে আলাদা আলাদা স্বয়ংক্রিয় অ্যাকাউন্ট তৈরি হবে। টাকা পরিশোধ করার সাথে সাথে সংশ্লিষ্ট ব্যক্তির ব্যালেন্স থেকে বিয়োগ (মাইনাস) হবে।'
-              : 'Individual Accounts: Separate accounts are maintained per lender. Repayments directly subtract from their remaining payable balance.'}
-          </span>
-        </div>
-
         {/* KPI Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-6">
           {/* Card 1: Total Borrowed */}
-          <div className="bg-linear-to-br from-rose-600 via-pink-600 to-rose-800 text-white rounded-2xl p-4.5 border border-rose-400/30 shadow-md shadow-rose-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+          <div className="bg-linear-to-br from-rose-600 via-pink-600 to-rose-800 text-white rounded-2xl p-5 sm:p-6 border border-rose-400/30 shadow-md shadow-rose-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-rose-100 uppercase tracking-wider">
-                  {lang === 'bn' ? 'সর্বমোট লোন গ্রহণ (Borrowed)' : 'Total Borrowed'}
+                <span className="text-[11px] font-semibold text-rose-100">
+                  {lang === 'bn' ? 'মোট গ্রহণ' : 'Total Borrowed'}
                 </span>
                 <ArrowDownLeft className="w-4 h-4 text-rose-200 shrink-0" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {totalBorrowed.toFixed(3)} <span className="text-sm font-semibold text-rose-200">KD</span>
               </p>
             </div>
-            <p className="text-[11px] text-rose-100/90 font-medium mt-2">
-              {lang === 'bn' ? `👥 মোট ${totalLendersCount} জনের কাছ থেকে গ্রহণ` : `👥 From ${totalLendersCount} lenders`}
+            <p className="text-[11px] text-rose-100/85 font-medium mt-2">
+              {totalLendersCount} {lang === 'bn' ? 'জন' : 'lenders'}
             </p>
           </div>
 
           {/* Card 2: Total Repaid */}
-          <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white rounded-2xl p-4.5 border border-emerald-400/30 shadow-md shadow-emerald-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+          <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white rounded-2xl p-5 sm:p-6 border border-emerald-400/30 shadow-md shadow-emerald-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider">
-                  {lang === 'bn' ? 'মোট লোন পরিশোধ (Repaid)' : 'Total Repaid'}
+                <span className="text-[11px] font-semibold text-emerald-100">
+                  {lang === 'bn' ? 'মোট পরিশোধ' : 'Total Repaid'}
                 </span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-200 shrink-0" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {totalRepaid.toFixed(3)} <span className="text-sm font-semibold text-emerald-200">KD</span>
               </p>
             </div>
-            <p className="text-[11px] text-emerald-100/90 font-medium mt-2">
-              {lang === 'bn' ? '✓ সম্পূর্ণ ও আংশিক ফেরত দেওয়া হয়েছে' : '✓ Successfully repaid to lenders'}
-            </p>
           </div>
 
           {/* Card 3: Current Outstanding Payable Debt */}
-          <div className="bg-linear-to-br from-amber-500 via-orange-600 to-red-600 text-white rounded-2xl p-4.5 border border-amber-400/30 shadow-md shadow-orange-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+          <div className="bg-linear-to-br from-amber-500 via-orange-600 to-red-600 text-white rounded-2xl p-5 sm:p-6 border border-amber-400/30 shadow-md shadow-orange-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-amber-100 uppercase tracking-wider">
-                  {lang === 'bn' ? 'বর্তমান বাকি দেনা (Remaining Debt)' : 'Current Payable Debt'}
+                <span className="text-[11px] font-semibold text-amber-100">
+                  {lang === 'bn' ? 'বাকি দেনা' : 'Remaining Debt'}
                 </span>
                 <Clock className="w-4 h-4 text-amber-200 shrink-0" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {totalRemaining.toFixed(3)} <span className="text-sm font-semibold text-amber-200">KD</span>
               </p>
             </div>

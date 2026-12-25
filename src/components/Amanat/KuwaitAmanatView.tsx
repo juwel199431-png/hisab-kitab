@@ -611,24 +611,17 @@ export const KuwaitAmanatView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-7 animate-in fade-in duration-300">
       {/* Header Banner */}
       <div className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-sky-600/15 dark:bg-sky-500/20 border border-sky-500/25 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
-              <ShieldCheck className="w-6 h-6" />
+          <div className="flex items-center gap-3.5">
+            <div className="w-10 h-10 rounded-xl bg-sky-600/15 dark:bg-sky-500/20 border border-sky-500/25 flex items-center justify-center text-sky-700 dark:text-sky-300 shrink-0">
+              <ShieldCheck className="w-5 h-5" />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-                {lang === 'bn' ? 'কুয়েত আমানত (জমা-খরচ ও সমন্বয়)' : 'Kuwait Amanat Funds (Held Deposits)'}
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-0.5 max-w-2xl">
-                {lang === 'bn'
-                  ? 'অন্যদের জমা রাখা দিনার থেকে খরচ, খরচ কালেকশন করে তহবিল বরাবর করা এবং বাকি টাকা বুঝিয়ে দেওয়ার আলাদা হিসাব (আপনার ব্যক্তিগত আয়-ব্যয়ের সাথে মিশবে না)।'
-                  : 'Track client held deposits in KWD, expenses paid from them, expense collections to replenish balances, and final settlements separately from personal net worth.'}
-              </p>
-            </div>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'কুয়েত আমানত' : 'Kuwait Amanat'}
+            </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -701,54 +694,52 @@ export const KuwaitAmanatView: React.FC = () => {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 p-4 shadow-xs">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 p-5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            {lang === 'bn' ? 'বর্তমান হাতে আমানত স্থিতি' : 'Total Held Balance'}
+            {lang === 'bn' ? 'হাতে আমানত স্থিতি' : 'Held Balance'}
           </span>
-          <div className="mt-1.5 text-2xl font-extrabold font-mono tabular-nums text-indigo-700 dark:text-indigo-300">
+          <div className="mt-2 text-2xl font-extrabold font-mono tabular-nums text-indigo-700 dark:text-indigo-300">
             {formatCurrency(totals.totalHeldBalance, 'KWD', lang, isPrivacyMode)}
           </div>
           <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             {lang === 'bn'
-              ? `${totals.activePartiesCount} জন সক্রিয় · ${totals.settledPartiesCount} জন হিসাব বরাবর`
+              ? `${totals.activePartiesCount} সক্রিয় · ${totals.settledPartiesCount} বরাবর`
               : `${totals.activePartiesCount} active · ${totals.settledPartiesCount} settled`}
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 p-4 shadow-xs">
+        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-emerald-200/80 dark:border-emerald-900/60 p-5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            {lang === 'bn' ? 'মোট জমা গ্রহণ (+)' : 'Total Deposited (+)'}
+            {lang === 'bn' ? 'মোট জমা' : 'Deposited'}
           </span>
-          <div className="mt-1.5 text-2xl font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+          <div className="mt-2 text-2xl font-extrabold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
             {formatCurrency(totals.totalDeposited, 'KWD', lang, isPrivacyMode)}
           </div>
           <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            {lang === 'bn'
-              ? `মোট ${totals.totalPartiesCount} জন ব্যক্তির হিসাব`
-              : `${totals.totalPartiesCount} registered parties`}
+            {totals.totalPartiesCount} {lang === 'bn' ? 'জন' : 'parties'}
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-rose-200/80 dark:border-rose-900/60 p-4 shadow-xs">
+        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-rose-200/80 dark:border-rose-900/60 p-5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            {lang === 'bn' ? 'জমা থেকে মোট খরচ (-)' : 'Total Spent (-)'}
+            {lang === 'bn' ? 'মোট খরচ' : 'Spent'}
           </span>
-          <div className="mt-1.5 text-2xl font-extrabold font-mono tabular-nums text-rose-700 dark:text-rose-400">
+          <div className="mt-2 text-2xl font-extrabold font-mono tabular-nums text-rose-700 dark:text-rose-400">
             {formatCurrency(totals.totalSpent, 'KWD', lang, isPrivacyMode)}
           </div>
           <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-400 font-medium">
             {lang === 'bn'
-              ? `কালেকশন বাকি: ${formatCurrency(totals.totalUncollectedExpense, 'KWD', lang, isPrivacyMode)}`
-              : `Uncollected: ${formatCurrency(totals.totalUncollectedExpense, 'KWD', lang, isPrivacyMode)}`}
+              ? `বাকি ${formatCurrency(totals.totalUncollectedExpense, 'KWD', lang, isPrivacyMode)}`
+              : `Due ${formatCurrency(totals.totalUncollectedExpense, 'KWD', lang, isPrivacyMode)}`}
           </p>
         </div>
 
-        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-sky-200/80 dark:border-sky-900/60 p-4 shadow-xs">
+        <div className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl rounded-2xl border border-sky-200/80 dark:border-sky-900/60 p-5 shadow-xs">
           <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            {lang === 'bn' ? 'কালেকশন (+) ও বুঝিয়ে দেওয়া (-)' : 'Collected (+) & Settled (-)'}
+            {lang === 'bn' ? 'কালেকশন / সমন্বয়' : 'Collected / Settled'}
           </span>
-          <div className="mt-1.5 flex items-baseline gap-2 flex-wrap">
+          <div className="mt-2 flex items-baseline gap-2 flex-wrap">
             <span className="text-lg font-extrabold font-mono tabular-nums text-sky-700 dark:text-sky-400">
               +{formatCurrency(totals.totalCollected, 'KWD', lang, isPrivacyMode)}
             </span>
@@ -758,15 +749,13 @@ export const KuwaitAmanatView: React.FC = () => {
             </span>
           </div>
           <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-            {lang === 'bn'
-              ? `সর্বমোট ${totals.transactionsCount}টি এন্ট্রি`
-              : `${totals.transactionsCount} total entries`}
+            {totals.transactionsCount} {lang === 'bn' ? 'এন্ট্রি' : 'entries'}
           </p>
         </div>
       </div>
 
       {/* View Switch & Filter Bar */}
-      <div className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/80 dark:border-slate-800 p-3.5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white/75 dark:bg-slate-900/75 backdrop-blur-xl rounded-2xl border border-white/80 dark:border-slate-800 p-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200/70 dark:border-slate-700">
             <button

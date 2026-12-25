@@ -97,7 +97,7 @@ export const DashboardView: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6 pb-12 animate-fade-in">
+    <div className="space-y-9 sm:space-y-11 pb-14 animate-fade-in">
       {/* Compact Personalized Greeting Bar (Mobile / Tablet View) */}
       <div className="flex lg:hidden items-center justify-between gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2.5 shadow-2xs">
         <LiveGreetingClock
@@ -115,41 +115,34 @@ export const DashboardView: React.FC = () => {
       </div>
 
       {/* SECTION 1: BD BANK ACCOUNTS */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold shadow-2xs">
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'বাংলাদেশ ব্যাংক কারেন্ট ব্যালেন্স' : 'Bangladesh Bank Balances'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'প্রতিটি ব্যাংকের রিয়েল-টাইম হিসাবের স্থিতি ও বিবরণ'
-                  : 'Current real-time ledger balance for each bank'}
-              </p>
-            </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'বাংলাদেশ ব্যাংক ব্যালেন্স' : 'Bangladesh Bank Balances'}
+            </h2>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300">
-              {lang === 'bn' ? 'মোট: ' : 'Total: '}
+          <div className="flex items-center gap-3">
+            <span className="text-xs sm:text-sm font-mono tabular-nums font-bold text-emerald-800 dark:text-emerald-300">
+              {lang === 'bn' ? 'মোট ' : 'Total '}
               {formatCurrency(totalBdBanks, 'BDT', lang, isPrivacyMode)}
             </span>
             <button
               onClick={() => setActiveSection('bd-bank')}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-800 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 border border-emerald-200/80 dark:border-emerald-800/80 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
             >
-              <span>{lang === 'bn' ? 'ব্যাংক হিসাব পরিচালনা' : 'Manage Banks'}</span>
+              <span>{lang === 'bn' ? 'সব ব্যাংক' : 'Manage'}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
 
         {/* Bank Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {data.banks.map((bank, index) => {
             const currentBal = getBankBalance(bank.id);
             const theme = bankCardThemes[index % bankCardThemes.length];
@@ -157,40 +150,24 @@ export const DashboardView: React.FC = () => {
             return (
               <div
                 key={bank.id}
-                className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${theme.gradient} text-white p-4 sm:p-5 shadow-md flex flex-col justify-between transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xl`}
+                className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${theme.gradient} text-white p-5 sm:p-6 shadow-md flex flex-col justify-between gap-6 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-xl`}
               >
-                {/* Background Card Chip Graphic */}
                 <div className="absolute -right-6 -bottom-6 w-32 h-32 bg-white/5 rounded-full pointer-events-none" />
 
-                {/* Card Top */}
-                <div className="flex items-start justify-between gap-3 mb-3">
-                  <div className="space-y-1 min-w-0">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white/20 backdrop-blur-md border border-white/25">
-                      <Building2 className="w-3 h-3 text-emerald-200 shrink-0" />
-                      <span>{lang === 'bn' ? 'সেভিংস অ্যাকাউন্ট' : 'Savings Account'}</span>
-                    </div>
-                    <h3 className="font-extrabold text-base text-white tracking-wide leading-snug truncate">
-                      {bank.name}
-                    </h3>
-                    <p className="text-xs text-white/90 font-medium flex items-center gap-1.5">
-                      <Building2 className="w-3 h-3 text-white/75 shrink-0" />
-                      <span>{lang === 'bn' ? 'শাখা: লোকাল শাখা' : 'Branch: Local Branch'}</span>
-                    </p>
-                  </div>
-
-                  <div className={`w-9 h-9 rounded-xl ${theme.iconBg} flex items-center justify-center backdrop-blur-sm border border-white/20 shrink-0 shadow-xs`}>
-                    <CreditCard className="w-5 h-5 text-white" />
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-bold text-base sm:text-lg text-white tracking-tight leading-snug truncate">
+                    {bank.name}
+                  </h3>
+                  <div className={`w-9 h-9 rounded-xl ${theme.iconBg} flex items-center justify-center backdrop-blur-sm border border-white/20 shrink-0`}>
+                    <CreditCard className="w-4 h-4 text-white" />
                   </div>
                 </div>
 
-                <div className="mb-3" />
-
-                {/* Card Bottom: Current Balance */}
-                <div className="pt-3 border-t border-white/15">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-white/70 block mb-0.5">
-                    {lang === 'bn' ? 'কারেন্ট ব্যালেন্স (Current Balance)' : 'Current Balance'}
+                <div className="pt-4 border-t border-white/15">
+                  <span className="text-[11px] font-medium text-white/75 block mb-1">
+                    {lang === 'bn' ? 'কারেন্ট ব্যালেন্স' : 'Current Balance'}
                   </span>
-                  <div className="text-xl md:text-2xl font-black font-mono tabular-nums tracking-tight text-white">
+                  <div className="text-2xl font-extrabold font-mono tabular-nums tracking-tight text-white">
                     {formatCurrency(currentBal, 'BDT', lang, isPrivacyMode)}
                   </div>
                 </div>
@@ -201,37 +178,28 @@ export const DashboardView: React.FC = () => {
       </section>
 
       {/* SECTION 2: DPS & INSURANCE ACCOUNTS */}
-      <section className="space-y-4 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 flex items-center justify-center font-bold shadow-2xs shrink-0">
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 flex items-center justify-center shrink-0">
               <PiggyBank className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'ডিপিএস ও ইন্স্যুরেন্স সঞ্চয় স্থিতি' : 'DPS & Insurance Savings'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'কারেন্ট ব্যালেন্স এবং মাসিক কিস্তির পরিমাণ'
-                  : 'Current accumulated balance and monthly installment amount'}
-              </p>
-            </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'ডিপিএস ও ইন্স্যুরেন্স' : 'DPS & Insurance'}
+            </h2>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setActiveSection('savings-portfolio')}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 hover:text-blue-800 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200 dark:border-blue-800 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
-            >
-              <span>{lang === 'bn' ? 'বিস্তারিত দেখুন' : 'View Full Details'}</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <button
+            onClick={() => setActiveSection('savings-portfolio')}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 dark:text-blue-300 hover:text-blue-800 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/60 border border-blue-200/80 dark:border-blue-800/80 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+          >
+            <span>{lang === 'bn' ? 'বিস্তারিত' : 'Details'}</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </button>
         </div>
 
-        {/* DPS and Insurance Cards Grid - 3 Cards in One Single Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* DPS and Insurance Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {/* DPS Accounts Block - Cute Vibrant Gradients */}
           {dpsAccounts.map((dps, idx) => {
             const currentBal = getSavingsBalance(dps.id);
@@ -257,21 +225,20 @@ export const DashboardView: React.FC = () => {
             return (
               <div
                 key={dps.id}
-                className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${theme.gradient} text-white p-4 sm:p-5 shadow-lg flex flex-col justify-between h-full transition-all hover:translate-y-[-2px] hover:shadow-xl`}
+                className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${theme.gradient} text-white p-5 sm:p-6 shadow-lg flex flex-col justify-between gap-5 h-full transition-all hover:-translate-y-0.5 hover:shadow-xl`}
               >
-                {/* Cute Floating Glass Bubbles */}
                 <div className={`absolute -right-6 -bottom-6 w-32 h-32 ${theme.circleColor} rounded-full blur-xl pointer-events-none`} />
                 <div className="absolute top-0 right-1/3 w-20 h-20 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
-                <div className="relative z-10 flex items-start justify-between gap-2.5 mb-4">
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${theme.badge} border backdrop-blur-md`}>
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/80">
                       <PiggyBank className="w-3.5 h-3.5 text-pink-200 shrink-0" />
-                      <span>{lang === 'bn' ? 'ব্যাংক ডিপিএস (DPS)' : 'Bank DPS'}</span>
-                    </div>
-                    <h3 className="font-extrabold text-sm sm:text-base text-white tracking-wide leading-snug">{dps.name}</h3>
-                    <p className="text-xs text-white/80 font-mono">
-                      A/C: {dps.accountNumber || 'N/A'}
+                      {lang === 'bn' ? 'ডিপিএস' : 'DPS'}
+                    </span>
+                    <h3 className="font-bold text-base text-white tracking-tight leading-snug">{dps.name}</h3>
+                    <p className="text-[11px] text-white/75 font-mono">
+                      {dps.accountNumber || 'N/A'}
                     </p>
                   </div>
 
@@ -335,21 +302,20 @@ export const DashboardView: React.FC = () => {
             return (
               <div
                 key={ins.id}
-                className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${theme.gradient} text-white p-4 sm:p-5 shadow-lg flex flex-col justify-between h-full transition-all hover:translate-y-[-2px] hover:shadow-xl`}
+                className={`relative overflow-hidden rounded-2xl bg-linear-to-br ${theme.gradient} text-white p-5 sm:p-6 shadow-lg flex flex-col justify-between gap-5 h-full transition-all hover:-translate-y-0.5 hover:shadow-xl`}
               >
-                {/* Cute Floating Glass Bubbles */}
                 <div className={`absolute -right-6 -bottom-6 w-32 h-32 ${theme.circleColor} rounded-full blur-xl pointer-events-none`} />
                 <div className="absolute top-0 right-1/3 w-20 h-20 bg-white/10 rounded-full blur-2xl pointer-events-none" />
 
-                <div className="relative z-10 flex items-start justify-between gap-2.5 mb-4">
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${theme.badge} border backdrop-blur-md`}>
+                <div className="relative z-10 flex items-start justify-between gap-3">
+                  <div className="space-y-1.5 min-w-0 flex-1">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/80">
                       <ShieldCheck className="w-3.5 h-3.5 text-cyan-200 shrink-0" />
-                      <span>{lang === 'bn' ? 'ইন্স্যুরেন্স পলিসি' : 'Insurance Policy'}</span>
-                    </div>
-                    <h3 className="font-extrabold text-sm sm:text-base text-white tracking-wide leading-snug">{ins.name}</h3>
-                    <p className="text-xs text-white/80 font-mono">
-                      Policy #: {ins.accountNumber || 'N/A'}
+                      {lang === 'bn' ? 'ইন্স্যুরেন্স' : 'Insurance'}
+                    </span>
+                    <h3 className="font-bold text-base text-white tracking-tight leading-snug">{ins.name}</h3>
+                    <p className="text-[11px] text-white/75 font-mono">
+                      {ins.accountNumber || 'N/A'}
                     </p>
                   </div>
 
@@ -391,21 +357,21 @@ export const DashboardView: React.FC = () => {
         </div>
 
         {/* DPS & Insurance Summary Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-          <div className="bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 rounded-xl p-3.5 flex items-center justify-between">
-            <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300">
-              {lang === 'bn' ? 'মোট ডিপিএস জমার পরিমাণ:' : 'Total DPS Accumulated:'}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 pt-1">
+          <div className="bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/70 rounded-xl px-5 py-4 flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-indigo-900 dark:text-indigo-300">
+              {lang === 'bn' ? 'মোট ডিপিএস' : 'Total DPS'}
             </span>
-            <span className="font-mono text-base font-extrabold text-indigo-700 dark:text-indigo-400">
+            <span className="font-mono tabular-nums text-base sm:text-lg font-extrabold text-indigo-700 dark:text-indigo-400">
               {formatCurrency(totalDpsBalance, 'BDT', lang, isPrivacyMode)}
             </span>
           </div>
 
-          <div className="bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3.5 flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-900 dark:text-emerald-300">
-              {lang === 'bn' ? 'মোট ইন্স্যুরেন্স জমার পরিমাণ:' : 'Total Insurance Accumulated:'}
+          <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/70 rounded-xl px-5 py-4 flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-300">
+              {lang === 'bn' ? 'মোট ইন্স্যুরেন্স' : 'Total Insurance'}
             </span>
-            <span className="font-mono text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+            <span className="font-mono tabular-nums text-base sm:text-lg font-extrabold text-emerald-700 dark:text-emerald-400">
               {formatCurrency(totalInsuranceBalance, 'BDT', lang, isPrivacyMode)}
             </span>
           </div>
@@ -413,68 +379,50 @@ export const DashboardView: React.FC = () => {
       </section>
 
       {/* SECTION 3: SHAKER BHAI SALARY - CASH IN HAND */}
-      <section className="space-y-4 pt-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800 pb-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 flex items-center justify-center font-bold shadow-2xs shrink-0">
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
               <Briefcase className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'শাকের ভাই এর বেতন হিসাব - ক্যাশ ইন হ্যান্ড' : 'Shaker Bhai Salary - Cash in Hand'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'বসের থেকে প্রাপ্ত বেতন ফান্ড এবং খরচের পর হাতে অবশিষ্ট নগদ টাকা (KWD)'
-                  : 'Total Boss Fund received minus expenses = Net Cash in Hand (KWD)'}
-              </p>
-            </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'শাকের ভাই বেতন' : 'Shaker Bhai Salary'}
+            </h2>
           </div>
 
           <button
             onClick={() => setActiveSection('boss-salary')}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300 hover:text-amber-900 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:text-amber-900 bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 border border-amber-200/80 dark:border-amber-800/80 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
-            <span>{lang === 'bn' ? 'বেতন ফান্ড বিবরণী' : 'Salary Ledger'}</span>
+            <span>{lang === 'bn' ? 'বিস্তারিত' : 'Ledger'}</span>
             <ArrowUpRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
         {/* Master Cash in Hand Showcase Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-amber-500 via-orange-600 to-amber-700 text-white p-6 md:p-8 shadow-xl">
+        <div className="relative overflow-hidden rounded-2xl bg-linear-to-br from-amber-500 via-orange-600 to-amber-700 text-white p-6 sm:p-8 lg:p-9 shadow-xl">
           <div className="absolute top-0 right-0 -mt-10 -mr-10 w-60 h-60 bg-yellow-300/20 rounded-full blur-2xl pointer-events-none" />
 
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
             {/* Left High-Impact Cash In Hand Stat */}
-            <div className="lg:col-span-7 space-y-3">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/20 backdrop-blur-sm border border-white/20 text-yellow-200 text-xs font-bold">
-                <Wallet className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'হাতে থাকা অবশিষ্ট নগদ ক্যাশ' : 'Net Cash in Hand'}</span>
+            <div className="lg:col-span-6 space-y-2.5">
+              <div className="inline-flex items-center gap-2 text-amber-100 text-xs font-semibold">
+                <Wallet className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'ক্যাশ ইন হ্যান্ড' : 'Cash in Hand'}</span>
               </div>
 
-              <div>
-                <span className="text-xs uppercase tracking-wider text-amber-100 font-semibold block">
-                  {lang === 'bn' ? 'বর্তমান ক্যাশ ইন হ্যান্ড (Current Cash in Hand)' : 'Current Cash in Hand'}
-                </span>
-                <div className="text-3xl md:text-5xl font-black font-mono tracking-tight text-white flex items-baseline gap-2">
-                  <span>{isPrivacyMode ? '••••••' : bossCashInHand.toFixed(3)}</span>
-                  <span className="text-xl md:text-2xl font-bold text-amber-200">KWD</span>
-                </div>
+              <div className="text-4xl md:text-5xl font-black font-mono tabular-nums tracking-tight text-white flex items-baseline gap-2.5">
+                <span>{isPrivacyMode ? '••••••' : bossCashInHand.toFixed(3)}</span>
+                <span className="text-xl md:text-2xl font-bold text-amber-200">KWD</span>
               </div>
-
-              <p className="text-xs md:text-sm text-amber-100/90 leading-relaxed max-w-xl">
-                {lang === 'bn'
-                  ? 'বসের দেওয়া মোট বেতন ও খরচ ফান্ড থেকে দৈনিক সকল খরচের হিসাব বাদ দিয়ে এই নগদ কুয়েতি দিনার বর্তমানে আপনার হাতে অবশিষ্ট রয়েছে।'
-                  : 'Total received fund from boss minus all daily expenses equals this net cash remaining in hand.'}
-              </p>
             </div>
 
             {/* Right Sub-metrics Grid */}
-            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* Total Deposits Received (+ Loan Returns if any) */}
-              <div className="bg-black/20 backdrop-blur-md border border-white/20 rounded-xl p-4">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-amber-200 block mb-1">
-                  {lang === 'bn' ? 'মোট প্রাপ্ত বেতন ফান্ড' : 'Total Fund Received'}
+              <div className="bg-black/20 backdrop-blur-md border border-white/20 rounded-xl p-4 sm:p-5">
+                <span className="text-[11px] font-semibold text-amber-200 block mb-1.5">
+                  {lang === 'bn' ? 'মোট বেতন জমা' : 'Total Received'}
                 </span>
                 <span className="font-mono text-xl font-bold text-white block">
                   {isPrivacyMode ? '•••••• KD' : `+${totalBossDeposits.toFixed(3)} KD`}
@@ -489,9 +437,9 @@ export const DashboardView: React.FC = () => {
               </div>
 
               {/* Total Disbursed Expenses (+ Active Fund Loans Out) */}
-              <div className="bg-black/20 backdrop-blur-md border border-white/20 rounded-xl p-4">
-                <span className="text-[10px] uppercase font-bold tracking-wider text-rose-200 block mb-1">
-                  {lang === 'bn' ? 'মোট সম্পন্ন খরচ ও লোন' : 'Total Spent & Loans'}
+              <div className="bg-black/20 backdrop-blur-md border border-white/20 rounded-xl p-4 sm:p-5">
+                <span className="text-[11px] font-semibold text-rose-200 block mb-1.5">
+                  {lang === 'bn' ? 'মোট খরচ ও লোন' : 'Total Spent'}
                 </span>
                 <span className="font-mono text-xl font-bold text-rose-100 block">
                   {isPrivacyMode ? '•••••• KD' : `-${totalBossExpenses.toFixed(3)} KD`}
@@ -533,28 +481,21 @@ export const DashboardView: React.FC = () => {
       {/* SECTION 3.5: INTERACTIVE FINANCIAL ANALYTICS CHARTS */}
       <DashboardCharts />
 
-      {/* SECTION 4: RECENT TRANSACTIONS LEDGER (সর্বশেষ লেনদেনসমূহ) */}
-      <section className="space-y-3 pt-2">
-        <div className="flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800 pb-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 flex items-center justify-center font-bold shadow-2xs">
+      {/* SECTION 4: RECENT TRANSACTIONS LEDGER */}
+      <section className="space-y-5">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200/70 dark:border-slate-800/80 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 flex items-center justify-center shrink-0">
               <History className="w-4 h-4" />
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'সর্বশেষ লেনদেনসমূহ (সাম্প্রতিক খতিয়ান)' : 'Recent Transactions'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {lang === 'bn'
-                  ? `সকল ক্যাটাগরি থেকে সর্বশেষ ${recentTransactions.length}টি লেনদেন এক নজরে`
-                  : `Latest ${recentTransactions.length} entries across all categories`}
-              </p>
-            </div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'সর্বশেষ লেনদেন' : 'Recent Transactions'}
+            </h2>
           </div>
 
           <button
             onClick={() => setIsQuickAddOpen(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:text-emerald-900 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-700 px-3 py-1.5 rounded-lg transition-colors cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:text-emerald-900 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 border border-emerald-300/80 dark:border-emerald-700/80 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{lang === 'bn' ? 'নতুন এন্ট্রি' : 'New Entry'}</span>
@@ -562,7 +503,7 @@ export const DashboardView: React.FC = () => {
         </div>
 
         {/* Transactions Table / Card */}
-        <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
           {recentTransactions.length === 0 ? (
             <div className="py-12 px-4 text-center">
               <History className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
@@ -639,17 +580,17 @@ export const DashboardView: React.FC = () => {
                         key={tx.id}
                         className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="py-3 px-4 font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
                           {formatDate(tx.date, lang)}
                         </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
+                        <td className="py-3.5 px-3 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${sectionBadge.color}`}
                           >
                             {lang === 'bn' ? sectionBadge.labelBn : sectionBadge.labelEn}
                           </span>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <div className="font-semibold text-slate-900 dark:text-white">
                             {lang === 'bn' ? tx.categoryNameBn || tx.note || 'সাধারণ' : tx.categoryNameEn || tx.note || 'General'}
                             {tx.borrowerName ? ` (${tx.borrowerName})` : ''}

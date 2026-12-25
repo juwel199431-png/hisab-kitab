@@ -149,8 +149,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSidebar }) => {
   const ActiveIcon = currentNav.icon;
 
   return (
-    <header className="sticky top-0 lg:top-3 lg:mx-6 lg:mt-3 lg:rounded-2xl z-30 bg-white/50 dark:bg-slate-900/45 backdrop-blur-2xl backdrop-saturate-150 border-b lg:border border-white/80 dark:border-white/15 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] no-print transition-colors duration-200">
-      <div className="max-w-7xl mx-auto px-4 sm:px-5 py-2.5 flex items-center justify-between gap-4">
+    <header className="sticky top-0 lg:top-3 lg:mx-8 lg:mt-3 lg:rounded-2xl z-30 bg-white/50 dark:bg-slate-900/45 backdrop-blur-2xl backdrop-saturate-150 border-b lg:border border-white/80 dark:border-white/15 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.10),inset_0_1px_0_rgba(255,255,255,0.9)] dark:shadow-[0_12px_32px_-12px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.15)] no-print transition-colors duration-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
         {/* Left Zone: Mobile Drawer Trigger + Brand OR Desktop Active Section Context */}
         <div className="flex items-center gap-3 min-w-0">
           {/* Mobile Hamburger Trigger */}

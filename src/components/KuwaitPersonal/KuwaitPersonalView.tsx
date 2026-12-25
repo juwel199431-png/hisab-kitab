@@ -242,7 +242,7 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Official Print Statement Header */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6 bg-white">
         <div className="flex justify-between items-start">
@@ -266,27 +266,20 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
       {/* 1. Executive Kuwait Account Hero & Unified Financial Summary */}
       <div className="rounded-2xl overflow-hidden border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs no-print">
         {/* Top Executive Dark Slate Band */}
-        <div className="relative overflow-hidden bg-linear-to-r from-slate-900 via-slate-900 to-teal-950 text-white p-5 sm:p-6">
+        <div className="relative overflow-hidden bg-linear-to-r from-slate-900 via-slate-900 to-teal-950 text-white p-5 sm:p-6 lg:p-7">
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             {/* Account Identity */}
             <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-2xl shrink-0 shadow-inner">
+              <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center text-xl shrink-0">
                 🇰🇼
               </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
-                    {lang === 'bn' ? 'কুয়েত এর পার্সোনাল হিসাব' : 'Kuwait Personal Account'}
-                  </h2>
-                  <span className="text-[11px] font-mono font-semibold text-teal-300/90">
-                    · KWD Ledger
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300/90 mt-0.5 max-w-2xl">
-                  {lang === 'bn'
-                    ? 'দৈনিক ব্যক্তিগত খরচ, অতিরিক্ত আয় এবং ব্যক্তিগত দিনার লোনের স্বয়ংক্রিয় সমন্বিত হিসাব বিবরণী'
-                    : 'Personal daily expenses, extra side earnings & dinar personal loans tracked independently in KWD'}
-                </p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+                  {lang === 'bn' ? 'কুয়েত পার্সোনাল' : 'Kuwait Personal'}
+                </h2>
+                <span className="text-[11px] font-mono font-semibold text-teal-300/90">
+                  · KWD
+                </span>
               </div>
             </div>
 
@@ -313,45 +306,45 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
             </div>
           </div>
 
-          {/* Unified 5-Column Financial Ribbon (Zero Pill Clutter, Tabular Alignment) */}
-          <div className="relative z-10 mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/10 rounded-xl bg-white/[0.04] border border-white/10">
-            <div className="px-4 py-3">
+          {/* Unified 5-Column Financial Ribbon */}
+          <div className="relative z-10 mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-white/10 rounded-xl bg-white/[0.04] border border-white/10">
+            <div className="px-4 sm:px-5 py-3.5">
               <span className="text-[11px] font-medium text-slate-400 block">
-                {lang === 'bn' ? 'মোট অতিরিক্ত আয়' : 'Extra Income'}
+                {lang === 'bn' ? 'অতিরিক্ত আয়' : 'Extra Income'}
               </span>
-              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-emerald-400 mt-0.5 block">
+              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-emerald-400 mt-1 block">
                 {isPrivacyMode ? '••••• KD' : `${totalLifetimeExtraIncome.toFixed(3)} KD`}
               </span>
             </div>
 
-            <div className="px-4 py-3">
+            <div className="px-4 sm:px-5 py-3.5">
               <span className="text-[11px] font-medium text-slate-400 block">
-                {lang === 'bn' ? 'মোট দৈনিক খরচ' : 'Daily Expenses'}
+                {lang === 'bn' ? 'দৈনিক খরচ' : 'Daily Expenses'}
               </span>
-              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-rose-400 mt-0.5 block">
+              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-rose-400 mt-1 block">
                 {isPrivacyMode ? '••••• KD' : `${totalAllTimeExpense.toFixed(3)} KD`}
               </span>
             </div>
 
-            <div className="px-4 py-3">
+            <div className="px-4 sm:px-5 py-3.5">
               <span className="text-[11px] font-medium text-slate-400 block">
-                {lang === 'bn' ? 'বকেয়া লোন পাওনা' : 'Receivable Due'}
+                {lang === 'bn' ? 'পাওনা লোন' : 'Receivable'}
               </span>
-              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-amber-300 mt-0.5 block">
+              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-amber-300 mt-1 block">
                 {isPrivacyMode ? '••••• KD' : `${receivableTotalRemaining.toFixed(3)} KD`}
               </span>
             </div>
 
-            <div className="px-4 py-3">
+            <div className="px-4 sm:px-5 py-3.5">
               <span className="text-[11px] font-medium text-slate-400 block">
-                {lang === 'bn' ? 'বকেয়া দেনা (Payable)' : 'Payable Debt'}
+                {lang === 'bn' ? 'দেনা লোন' : 'Payable'}
               </span>
-              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-rose-300 mt-0.5 block">
+              <span className="text-base sm:text-lg font-mono tabular-nums font-bold text-rose-300 mt-1 block">
                 {isPrivacyMode ? '••••• KD' : `${payableTotalRemaining.toFixed(3)} KD`}
               </span>
             </div>
 
-            <div className="px-4 py-3 col-span-2 sm:col-span-1">
+            <div className="px-4 sm:px-5 py-3.5 col-span-2 sm:col-span-1">
               <span className="text-[11px] font-medium text-slate-400 block">
                 {lang === 'bn' ? 'পার্সোনাল ব্যালেন্স' : 'Net Surplus'}
               </span>
@@ -436,9 +429,9 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
         </div>
       </div>
 
-      {/* VIEW 1: ”দৈনিক খরচ” (Daily Living Expenses) */}
+      {/* VIEW 1: দৈনিক খরচ */}
       {activeTab === 'daily-expense' && (
-        <div className="space-y-6">
+        <div className="space-y-7">
           {/* Printable Report Header (only shows when printing) */}
           <div className="hidden print:block mb-6 p-4 border-b border-slate-300">
             <div className="text-center">
@@ -454,23 +447,16 @@ export const KuwaitPersonalView: React.FC<KuwaitPersonalViewProps> = ({ initialT
             </div>
           </div>
 
-          {/* 2. Daily Expense Analytical Overview (Single-Elevation Architectural Panel) */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden no-print">
-            <div className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
+          {/* 2. Daily Expense Analytical Overview */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden no-print">
+            <div className="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center shrink-0">
                   <Wallet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 </div>
-                <div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
-                    {lang === 'bn' ? 'দৈনিক খরচ হিসাব ও মাসিক বিবরণী' : 'Daily Expense Overview'}
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {lang === 'bn'
-                      ? 'খাবার, বাজার, রুম ভাড়া, যাতায়াত ইত্যাদির নিয়মিত দৈনন্দিন খরচ বিশ্লেষণ'
-                      : 'Track meals, groceries, rent, transport and daily personal living costs'}
-                  </p>
-                </div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">
+                  {lang === 'bn' ? 'দৈনিক খরচ হিসাব' : 'Daily Expenses'}
+                </h3>
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">

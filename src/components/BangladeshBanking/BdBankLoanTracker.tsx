@@ -457,24 +457,17 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Header & Summary Strip */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs no-print">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
-              <HandCoins className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
+              <HandCoins className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'বাংলাদেশ ব্যাংক থেকে লোন প্রদান ও আদায় খতিয়ান' : 'BD Bank Lending & Loan Recovery Ledger'}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {lang === 'bn'
-                  ? 'ব্যাংক থেকে কাউকে লোন দিলে ব্যাংক ব্যালেন্স কমবে (-) এবং ফেরত নিলে নির্বাচিত ব্যাংকে যোগ (+) হবে'
-                  : 'Lending deducts from a BD bank (-) and repayment credits back into any chosen BD bank (+)'}
-              </p>
-            </div>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              {lang === 'bn' ? 'ব্যাংক লোন ও পাওনা' : 'Bank Loans'}
+            </h3>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -513,73 +506,63 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
         </div>
 
         {/* 4 KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-5">
-          <div className="bg-linear-to-br from-indigo-50 via-blue-50/70 to-indigo-100/50 dark:from-indigo-950/60 dark:via-slate-900 dark:to-indigo-950/30 rounded-xl p-4 border border-indigo-200 dark:border-indigo-800/70 shadow-2xs">
-            <p className="text-[11px] font-bold text-indigo-900 dark:text-indigo-300 uppercase tracking-wider">
-              {lang === 'bn' ? 'মোট লোন প্রদান (-)' : 'Total Lent (-)'}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 pt-6">
+          <div className="bg-linear-to-br from-indigo-50 via-blue-50/70 to-indigo-100/50 dark:from-indigo-950/60 dark:via-slate-900 dark:to-indigo-950/30 rounded-2xl p-5 border border-indigo-200/80 dark:border-indigo-800/70 shadow-2xs">
+            <p className="text-[11px] font-semibold text-indigo-800 dark:text-indigo-300">
+              {lang === 'bn' ? 'মোট প্রদান' : 'Total Lent'}
             </p>
-            <p className="text-xl sm:text-2xl font-black text-indigo-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-indigo-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalLent, 'BDT', lang, isPrivacyMode)}
             </p>
-            <p className="text-[11px] text-indigo-700 dark:text-indigo-400 font-medium mt-1">
-              {lang === 'bn' ? 'ব্যাংক থেকে মোট প্রদত্ত লোন' : 'Total disbursed from banks'}
-            </p>
           </div>
 
-          <div className="bg-linear-to-br from-emerald-50 via-teal-50/70 to-emerald-100/50 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/30 rounded-xl p-4 border border-emerald-200 dark:border-emerald-800/70 shadow-2xs">
-            <p className="text-[11px] font-bold text-emerald-900 dark:text-emerald-300 uppercase tracking-wider">
-              {lang === 'bn' ? 'ব্যাংকে ফেরত আদায় (+)' : 'Recovered to Bank (+)'}
+          <div className="bg-linear-to-br from-emerald-50 via-teal-50/70 to-emerald-100/50 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/30 rounded-2xl p-5 border border-emerald-200/80 dark:border-emerald-800/70 shadow-2xs">
+            <p className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+              {lang === 'bn' ? 'ফেরত আদায়' : 'Recovered'}
             </p>
-            <p className="text-xl sm:text-2xl font-black text-emerald-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-emerald-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalCollected, 'BDT', lang, isPrivacyMode)}
             </p>
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-1">
-              {totalLent > 0
-                ? `${((totalCollected / totalLent) * 100).toFixed(0)}% ${lang === 'bn' ? 'ব্যাংকে ফেরত জমা হয়েছে' : 'recovered'}`
-                : lang === 'bn' ? 'এখনো আদায় হয়নি' : 'No repayments yet'}
-            </p>
+            {totalLent > 0 && (
+              <p className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 font-medium mt-1.5">
+                {((totalCollected / totalLent) * 100).toFixed(0)}% {lang === 'bn' ? 'আদায়' : 'recovered'}
+              </p>
+            )}
           </div>
 
-          <div className="bg-linear-to-br from-amber-50 via-orange-50/70 to-amber-100/50 dark:from-amber-950/60 dark:via-slate-900 dark:to-orange-950/30 rounded-xl p-4 border border-amber-200 dark:border-amber-800/70 shadow-2xs">
-            <p className="text-[11px] font-bold text-amber-900 dark:text-amber-300 uppercase tracking-wider">
-              {lang === 'bn' ? 'অবশিষ্ট পাওনা বাকি' : 'Remaining Due'}
+          <div className="bg-linear-to-br from-amber-50 via-orange-50/70 to-amber-100/50 dark:from-amber-950/60 dark:via-slate-900 dark:to-orange-950/30 rounded-2xl p-5 border border-amber-200/80 dark:border-amber-800/70 shadow-2xs">
+            <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+              {lang === 'bn' ? 'পাওনা বাকি' : 'Due'}
             </p>
-            <p className="text-xl sm:text-2xl font-black text-amber-950 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-amber-950 dark:text-white font-mono tabular-nums mt-2">
               {formatCurrency(totalRemaining, 'BDT', lang, isPrivacyMode)}
             </p>
-            <p className="text-[11px] text-amber-800 dark:text-amber-400 font-medium mt-1">
-              {activeBorrowersCount} {lang === 'bn' ? 'জনের কাছে টাকা পাওনা বাকি' : 'borrowers have pending due'}
+            <p className="text-[11px] text-amber-800/80 dark:text-amber-400/80 font-medium mt-1.5">
+              {activeBorrowersCount} {lang === 'bn' ? 'জন বাকি' : 'active'}
             </p>
           </div>
 
-          <div className="bg-linear-to-br from-slate-50 via-slate-100/70 to-slate-200/40 dark:from-slate-800/70 dark:via-slate-900 dark:to-slate-800/40 rounded-xl p-4 border border-slate-200 dark:border-slate-700 shadow-2xs">
-            <p className="text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-              {lang === 'bn' ? 'গ্রহীতা ও লেনদেন' : 'Borrowers & Entries'}
+          <div className="bg-linear-to-br from-slate-50 via-slate-100/70 to-slate-200/40 dark:from-slate-800/70 dark:via-slate-900 dark:to-slate-800/40 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-700 shadow-2xs">
+            <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+              {lang === 'bn' ? 'গ্রহীতা' : 'Borrowers'}
             </p>
-            <p className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono tabular-nums mt-1.5">
+            <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white font-mono tabular-nums mt-2">
               {totalBorrowersCount} {lang === 'bn' ? 'জন' : 'people'}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
-              {transactionsCount} {lang === 'bn' ? 'টি লোন প্রদান ও আদায় এন্ট্রি' : 'total lend & collect entries'}
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1.5">
+              {transactionsCount} {lang === 'bn' ? 'এন্ট্রি' : 'entries'}
             </p>
           </div>
         </div>
       </div>
 
       {/* Borrower Cards Grid */}
-      <div className="space-y-3.5 no-print">
+      <div className="space-y-4 no-print">
         <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <User className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-              <span>{lang === 'bn' ? 'ব্যক্তিভিত্তিক ব্যাংক লোন ও পাওনা অ্যাকাউন্ট' : 'Borrower-Wise Loan Accounts'}</span>
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {lang === 'bn'
-                ? 'প্রতিটি ব্যক্তির নামে আলাদা কার্ড — টাকা ফেরত নিলে “ফেরত নিন” এ ক্লিক করলেই ব্যাংকের ব্যালেন্স বেড়ে যাবে ও পাওনা কমবে।'
-                : 'Individual cards with running balances. Collecting repayment adds directly to the selected BD bank.'}
-            </p>
-          </div>
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <User className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+            <span>{lang === 'bn' ? 'ব্যক্তিভিত্তিক লোন তালিকা' : 'Borrowers'}</span>
+          </h3>
         </div>
 
         {borrowers.length === 0 ? (

@@ -167,7 +167,7 @@ export const EmdadBhaiView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Printable Report Header */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6">
         <div className="flex justify-between items-start">
@@ -203,22 +203,15 @@ export const EmdadBhaiView: React.FC = () => {
       </div>
 
       {/* Top Banner & Summary Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs no-print transition-colors">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0">
-                <UserCheck className="w-4 h-4" />
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {lang === 'bn' ? 'ইমদাদ ভাই এর হিসাব' : 'Emdad Bhai Expense Ledger'}
-              </h2>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0">
+              <UserCheck className="w-4 h-4" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn'
-                ? 'ইমদাদ ভাই এর জন্য কুয়েতি দিনারে খরচ এবং উনার কাছ থেকে কালেকশন (Paid/Unpaid) ট্র্যাকিং'
-                : 'Tracks expenses in KWD with Paid & Unpaid collection tracking'}
-            </p>
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'ইমদাদ ভাই হিসাব' : 'Emdad Bhai Ledger'}
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -265,73 +258,71 @@ export const EmdadBhaiView: React.FC = () => {
         </div>
 
         {/* 3 Status KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5">
-          {/* Card 1: Unpaid (কালেকশন বাকি) */}
-          <div className="bg-linear-to-br from-rose-600 via-orange-600 to-rose-800 text-white rounded-2xl p-4.5 border border-rose-400/30 shadow-md shadow-rose-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-6">
+          {/* Card 1: Unpaid */}
+          <div className="bg-linear-to-br from-rose-600 via-orange-600 to-rose-800 text-white rounded-2xl p-5 sm:p-6 border border-rose-400/30 shadow-md shadow-rose-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
-              <div className="text-[11px] font-bold text-rose-100 uppercase tracking-wider flex items-center justify-between">
-                <span>{lang === 'bn' ? 'উনার কাছে কালেকশন বাকি (Unpaid)' : 'Pending Collection (Unpaid)'}</span>
+              <div className="text-[11px] font-semibold text-rose-100 flex items-center justify-between">
+                <span>{lang === 'bn' ? 'কালেকশন বাকি' : 'Unpaid'}</span>
                 <Clock className="w-4 h-4 text-rose-200" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(totalUnpaid, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-rose-100/90 font-medium mt-2">
-              {lang === 'bn'
-                ? `⚠️ ${emdadTransactions.filter((t) => t.paymentStatus !== 'paid').length}টি খরচের টাকা উনার পরিশোধ বাকি`
-                : `⚠️ ${emdadTransactions.filter((t) => t.paymentStatus !== 'paid').length} unpaid entries`}
+            <p className="text-[11px] text-rose-100/85 font-medium mt-2.5">
+              {emdadTransactions.filter((t) => t.paymentStatus !== 'paid').length}{' '}
+              {lang === 'bn' ? 'টি বাকি এন্ট্রি' : 'unpaid entries'}
             </p>
           </div>
 
-          {/* Card 2: Paid (কালেকশন সম্পন্ন) */}
-          <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white rounded-2xl p-4.5 border border-emerald-400/30 shadow-md shadow-emerald-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+          {/* Card 2: Paid */}
+          <div className="bg-linear-to-br from-emerald-600 via-teal-600 to-emerald-800 text-white rounded-2xl p-5 sm:p-6 border border-emerald-400/30 shadow-md shadow-emerald-500/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
-              <div className="text-[11px] font-bold text-emerald-100 uppercase tracking-wider flex items-center justify-between">
-                <span>{lang === 'bn' ? 'কালেকশন সম্পন্ন (Paid)' : 'Collected (Paid)'}</span>
+              <div className="text-[11px] font-semibold text-emerald-100 flex items-center justify-between">
+                <span>{lang === 'bn' ? 'কালেকশন সম্পন্ন' : 'Collected'}</span>
                 <CheckCircle2 className="w-4 h-4 text-emerald-200" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(totalPaid, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-emerald-100/90 font-medium mt-2">
-              {lang === 'bn' ? '✓ উনার কাছ থেকে টাকা বুঝে নেওয়া হয়েছে' : '✓ Settled & received from Emdad Bhai'}
+            <p className="text-[11px] text-emerald-100/85 font-medium mt-2.5">
+              {emdadTransactions.filter((t) => t.paymentStatus === 'paid').length}{' '}
+              {lang === 'bn' ? 'টি পরিশোধিত' : 'settled entries'}
             </p>
           </div>
 
           {/* Card 3: Total Expenses */}
-          <div className="bg-linear-to-br from-slate-700 via-slate-800 to-indigo-950 text-white rounded-2xl p-4.5 border border-slate-600/30 shadow-md shadow-slate-900/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
+          <div className="bg-linear-to-br from-slate-700 via-slate-800 to-indigo-950 text-white rounded-2xl p-5 sm:p-6 border border-slate-600/30 shadow-md shadow-slate-900/15 hover:shadow-lg hover:-translate-y-0.5 transition-all duration-150 flex flex-col justify-between">
             <div>
-              <div className="text-[11px] font-bold text-slate-200 uppercase tracking-wider flex items-center justify-between">
-                <span>{lang === 'bn' ? 'সর্বমোট খরচ (Total Spent)' : 'Total Incurred'}</span>
+              <div className="text-[11px] font-semibold text-slate-200 flex items-center justify-between">
+                <span>{lang === 'bn' ? 'মোট খরচ' : 'Total Spent'}</span>
                 <TrendingDown className="w-4 h-4 text-slate-300" />
               </div>
-              <p className="text-2xl font-bold font-mono tabular-nums mt-2 text-white drop-shadow-xs">
+              <p className="text-2xl font-bold font-mono tabular-nums mt-2.5 text-white drop-shadow-xs">
                 {formatCurrency(totalSpent, 'KWD', lang)}
               </p>
             </div>
-            <p className="text-[11px] text-slate-300 font-medium mt-2">
-              {lang === 'bn' ? `⚡ মোট ${emdadTransactions.length}টি খরচের হিসাব` : `⚡ ${emdadTransactions.length} total entries`}
+            <p className="text-[11px] text-slate-300 font-medium mt-2.5">
+              {emdadTransactions.length} {lang === 'bn' ? 'টি মোট এন্ট্রি' : 'total entries'}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Rapid In-Line Expense Logger (NO CATEGORIES, PROMINENT NOTES BOX) */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-4 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
-            <Plus className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-            <span>{lang === 'bn' ? 'ইমদাদ ভাই এর নতুন খরচ এন্ট্রি' : 'Add New Expense for Emdad Bhai'}</span>
+      {/* Rapid In-Line Expense Logger */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-2xs no-print transition-colors">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Plus className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <span>{lang === 'bn' ? 'নতুন খরচ এন্ট্রি' : 'New Expense'}</span>
           </h3>
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-            {lang === 'bn' ? 'কারেন্সি: কুয়েতি দিনার (KWD) · কোনো ক্যাটাগরি লাগবে না' : 'Currency: KWD · No category required'}
-          </span>
+          <span className="text-[11px] font-mono font-semibold text-slate-400 dark:text-slate-500">KWD</span>
         </div>
 
-        <form onSubmit={handleAddExpense} className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <form onSubmit={handleAddExpense} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {lang === 'bn' ? 'তারিখ' : 'Date'} <span className="text-rose-500">*</span>
@@ -390,7 +381,7 @@ export const EmdadBhaiView: React.FC = () => {
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  {lang === 'bn' ? 'Unpaid (কালেকশন বাকি)' : 'Unpaid (Pending)'}
+                  {lang === 'bn' ? 'বাকি' : 'Unpaid'}
                 </button>
                 <button
                   type="button"
@@ -401,7 +392,7 @@ export const EmdadBhaiView: React.FC = () => {
                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  {lang === 'bn' ? 'Paid (টাকা পেয়েছি)' : 'Paid (Collected)'}
+                  {lang === 'bn' ? 'পরিশোধিত' : 'Paid'}
                 </button>
               </div>
             </div>
@@ -417,12 +408,12 @@ export const EmdadBhaiView: React.FC = () => {
       </div>
 
       {/* Expenses Ledger Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden print-shadow-none transition-colors">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden print-shadow-none transition-colors">
         {/* Table Filter & Controls */}
-        <div className="p-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="px-5 py-4 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-slate-800 dark:text-white mr-2">
-              {lang === 'bn' ? 'খরচের তালিকা' : 'Expense Entries'} ({filteredTransactions.length})
+              {lang === 'bn' ? 'খরচের তালিকা' : 'Entries'} ({filteredTransactions.length})
             </span>
 
             {/* Filter buttons */}
@@ -445,7 +436,7 @@ export const EmdadBhaiView: React.FC = () => {
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {lang === 'bn' ? 'কালেকশন বাকি (Unpaid)' : 'Unpaid'}
+                {lang === 'bn' ? 'বাকি' : 'Unpaid'}
               </button>
               <button
                 onClick={() => setStatusFilter('paid')}
@@ -455,7 +446,7 @@ export const EmdadBhaiView: React.FC = () => {
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {lang === 'bn' ? 'পরিশোধিত (Paid)' : 'Paid'}
+                {lang === 'bn' ? 'পরিশোধিত' : 'Paid'}
               </button>
             </div>
           </div>
@@ -499,39 +490,39 @@ export const EmdadBhaiView: React.FC = () => {
 
                   return (
                     <tr key={tx.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
-                      <td className="py-2.5 px-3.5 whitespace-nowrap font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                      <td className="py-3.5 px-4 whitespace-nowrap font-medium text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                         {formatDate(tx.date, lang)}
                       </td>
-                      <td className="py-2.5 px-3.5 font-medium text-slate-900 dark:text-white max-w-md">
+                      <td className="py-3.5 px-4 font-medium text-slate-900 dark:text-white max-w-md">
                         {tx.note || '-'}
                       </td>
-                      <td className="py-2.5 px-3.5 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white whitespace-nowrap">
                         {tx.amount.toFixed(3)} KD
                       </td>
-                      <td className="py-2.5 px-3.5 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         {/* Interactive 1-click status switcher */}
                         <button
                           onClick={() => togglePaymentStatus(tx.id)}
-                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1 mx-auto cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 mx-auto cursor-pointer ${
                             isPaid
-                              ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/70 border border-emerald-300 dark:border-emerald-800'
-                              : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/70 border border-rose-300 dark:border-rose-800'
+                              ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-900/70 border border-emerald-300/80 dark:border-emerald-800'
+                              : 'bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-900/70 border border-rose-300/80 dark:border-rose-800'
                           }`}
                           title={
                             lang === 'bn'
-                              ? 'ক্লিক করে Paid / Unpaid পরিবর্তন করুন'
+                              ? 'ক্লিক করে স্ট্যাটাস পরিবর্তন করুন'
                               : 'Click to toggle Paid/Unpaid'
                           }
                         >
                           {isPaid ? (
                             <>
                               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>Paid (কালেকশন সম্পন্ন)</span>
+                              <span>{lang === 'bn' ? 'পরিশোধিত' : 'Paid'}</span>
                             </>
                           ) : (
                             <>
                               <Clock className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-                              <span>Unpaid (কালেকশন বাকি)</span>
+                              <span>{lang === 'bn' ? 'বাকি' : 'Unpaid'}</span>
                             </>
                           )}
                         </button>

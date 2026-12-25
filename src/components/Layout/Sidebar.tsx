@@ -39,7 +39,7 @@ export const NAV_SECTION_ITEMS: NavSectionItem[] = [
   },
   {
     id: 'bd-bank',
-    labelBn: 'বাংলাদেশের ব্যাংকের হিসাব বিবরনী',
+    labelBn: 'বাংলাদেশ ব্যাংক',
     labelEn: 'BD Bank Accounts',
     icon: Landmark,
     iconColor: 'text-teal-600 dark:text-teal-400',
@@ -48,7 +48,7 @@ export const NAV_SECTION_ITEMS: NavSectionItem[] = [
   },
   {
     id: 'boss-salary',
-    labelBn: 'শাকের ভাই এর বেতন হিসাব',
+    labelBn: 'শাকের ভাই বেতন',
     labelEn: 'Shaker Bhai Salary',
     icon: Briefcase,
     iconColor: 'text-amber-600 dark:text-amber-400',
@@ -57,7 +57,7 @@ export const NAV_SECTION_ITEMS: NavSectionItem[] = [
   },
   {
     id: 'emdad-expense',
-    labelBn: 'ইমদাদ ভাই এর হিসাব',
+    labelBn: 'ইমদাদ ভাই হিসাব',
     labelEn: 'Emdad Bhai Expenses',
     icon: UserCheck,
     iconColor: 'text-orange-600 dark:text-orange-400',
@@ -75,7 +75,7 @@ export const NAV_SECTION_ITEMS: NavSectionItem[] = [
   },
   {
     id: 'kuwait-personal',
-    labelBn: 'কুয়েত এর পার্সোনাল হিসাব',
+    labelBn: 'কুয়েত পার্সোনাল',
     labelEn: 'Kuwait Personal',
     icon: Coins,
     iconColor: 'text-rose-600 dark:text-rose-400',
@@ -84,7 +84,7 @@ export const NAV_SECTION_ITEMS: NavSectionItem[] = [
   },
   {
     id: 'kuwait-amanat',
-    labelBn: 'কুয়েত আমানত (জমা-খরচ)',
+    labelBn: 'কুয়েত আমানত',
     labelEn: 'Kuwait Amanat Funds',
     icon: ShieldCheck,
     iconColor: 'text-sky-600 dark:text-sky-400',
@@ -167,9 +167,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onClose }) => {
             <span className="block text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
               {lang === 'bn' ? 'হিসাব কিতাব' : 'Hisab Kitab'}
             </span>
-            <p className="text-[11px] text-slate-600/90 dark:text-slate-300/80 font-medium truncate mt-0.5">
-              {customSubtitle || (lang === 'bn' ? 'প্রতিদিনের হিসেব, প্রতিদিনের যত্ন' : 'Personal & Work Finance')}
-            </p>
+            {customSubtitle && (
+              <p className="text-[11px] text-slate-600/90 dark:text-slate-300/80 font-medium truncate mt-0.5">
+                {customSubtitle}
+              </p>
+            )}
           </div>
         </div>
 
@@ -188,10 +190,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onClose }) => {
       {/* Navigation List */}
       <nav
         aria-label={lang === 'bn' ? 'প্রধান সেকশনসমূহ' : 'Main Navigation'}
-        className="relative z-10 flex-1 overflow-y-auto px-3 py-3.5 space-y-1"
+        className="relative z-10 flex-1 overflow-y-auto px-3.5 py-4 space-y-1.5"
       >
-        <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wide text-slate-600/80 dark:text-slate-400">
-          {lang === 'bn' ? 'হিসাবের খাতসমূহ' : 'Accounts & Ledgers'}
+        <p className="px-3 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+          {lang === 'bn' ? 'মেনু' : 'Navigation'}
         </p>
 
         {NAV_SECTION_ITEMS.map((item) => {
@@ -204,13 +206,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onClose }) => {
           return (
             <React.Fragment key={item.id}>
               {showDividerBefore && (
-                <div className="my-2.5 mx-2 border-t border-white/60 dark:border-white/10" aria-hidden="true" />
+                <div className="my-3 mx-2 border-t border-white/60 dark:border-white/10" aria-hidden="true" />
               )}
               <button
                 type="button"
                 onClick={() => handleSelectSection(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`group w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-2xl text-left text-[13px] transition-all duration-150 cursor-pointer select-none border ${
+                className={`group w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-2xl text-left text-[13px] transition-all duration-150 cursor-pointer select-none border ${
                   isActive
                     ? 'font-bold bg-white/75 dark:bg-white/[0.16] text-slate-950 dark:text-white border-white/95 dark:border-white/30 backdrop-blur-xl shadow-[0_8px_24px_-6px_rgba(15,23,42,0.14),inset_0_1.5px_1px_rgba(255,255,255,1),inset_0_-1px_1px_rgba(255,255,255,0.45)] dark:shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6),inset_0_1px_1px_rgba(255,255,255,0.28)]'
                     : 'font-semibold text-slate-700 dark:text-slate-200 border-transparent hover:bg-white/45 dark:hover:bg-white/[0.08] hover:border-white/75 dark:hover:border-white/15 hover:text-slate-950 dark:hover:text-white hover:shadow-[0_4px_14px_-6px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.75)]'
@@ -251,7 +253,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isMobileOpen, onClose }) => {
           className="w-full flex items-center justify-center gap-2 py-2.5 px-3.5 text-xs font-bold text-white bg-gradient-to-r from-emerald-600/95 to-teal-600/95 hover:from-emerald-500 hover:to-teal-500 rounded-2xl border border-white/40 dark:border-emerald-300/25 shadow-[0_10px_24px_-6px_rgba(5,150,105,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] transition-all duration-150 cursor-pointer whitespace-nowrap"
         >
           <Plus className="w-4 h-4 shrink-0" />
-          <span>{lang === 'bn' ? 'নতুন লেনদেন এন্ট্রি' : 'Quick Add Entry'}</span>
+          <span>{lang === 'bn' ? 'নতুন এন্ট্রি' : 'Quick Add'}</span>
         </button>
 
         <button

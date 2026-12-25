@@ -144,7 +144,7 @@ export const KuwaitExtraIncomeView: React.FC<KuwaitExtraIncomeViewProps> = ({ em
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Official Print Header */}
       <div className="hidden print:block p-6 border-b-2 border-slate-900 mb-6">
         <div className="flex justify-between items-start">
@@ -186,22 +186,15 @@ export const KuwaitExtraIncomeView: React.FC<KuwaitExtraIncomeViewProps> = ({ em
       </div>
 
       {/* Control Header & Banner */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
+      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-slate-800">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                {lang === 'bn' ? (embedded ? 'অতিরিক্ত আয় হিসাব ও রানিং মোট জমা' : 'কুয়েত এর অতিরিক্ত আয়') : 'Kuwait Extra Income'}
-              </h2>
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-400 flex items-center justify-center shrink-0">
+              <Sparkles className="w-4 h-4" />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn'
-                ? 'শুধুমাত্র অতিরিক্ত আয় ও সাইড জবের হিসাব। প্রতি এন্ট্রির পর স্বয়ংক্রিয়ভাবে রানিং মোট জমা যোগ হয়।'
-                : 'Ledger strictly for extra earnings & side jobs with automatic running accumulation total.'}
-            </p>
+            <h2 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+              {lang === 'bn' ? 'অতিরিক্ত আয়' : 'Extra Income'}
+            </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -246,70 +239,60 @@ export const KuwaitExtraIncomeView: React.FC<KuwaitExtraIncomeViewProps> = ({ em
         </div>
 
         {/* 3 Prominent Stat Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-6">
           {/* Lifetime Total Accumulated */}
-          <div className="p-4 rounded-xl bg-linear-to-br from-emerald-500/10 via-teal-500/5 to-transparent dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/70 hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="p-5 rounded-xl bg-linear-to-br from-emerald-500/10 via-teal-500/5 to-transparent dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/20 border border-emerald-200 dark:border-emerald-800/70 hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
             <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300">
               <span className="text-xs font-semibold">
                 {lang === 'bn' ? 'সর্বমোট অতিরিক্ত আয়' : 'Total Accumulated'}
               </span>
               <Coins className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-emerald-950 dark:text-white mt-1.5">
+            <p className="text-2xl font-bold font-mono tabular-nums text-emerald-950 dark:text-white mt-2">
               {formatCurrency(lifetimeTotal, 'KWD', lang)}
-            </p>
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-1 font-medium flex items-center gap-1">
-              <ArrowUpRight className="w-3 h-3" />
-              <span>{lang === 'bn' ? 'সব মিলিয়ে মোট সঞ্চিত অর্থ' : 'Cumulative earnings'}</span>
             </p>
           </div>
 
           {/* This Month's Extra Income */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
               <span className="text-xs font-semibold">
-                {lang === 'bn' ? 'চলতি মাসের অতিরিক্ত আয়' : 'This Month'}
+                {lang === 'bn' ? 'চলতি মাস' : 'This Month'}
               </span>
               <Calendar className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1.5">
+            <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-2">
               {formatCurrency(thisMonthTotal, 'KWD', lang)}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              {lang === 'bn' ? 'চলতি ক্যালেন্ডার মাস' : 'Current active month'}
             </p>
           </div>
 
           {/* Total Entries Count & Average */}
-          <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
+          <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 hover:shadow-md hover:-translate-y-0.5 transition-all duration-150">
             <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
               <span className="text-xs font-semibold">
-                {lang === 'bn' ? 'মোট আয়ের এন্ট্রি' : 'Total Records'}
+                {lang === 'bn' ? 'মোট এন্ট্রি' : 'Total Records'}
               </span>
               <BadgeDollarSign className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             </div>
-            <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1.5">
-              {sortedAscending.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{lang === 'bn' ? 'টি এন্ট্রি' : 'entries'}</span>
+            <p className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-2">
+              {sortedAscending.length} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">{lang === 'bn' ? 'টি' : 'entries'}</span>
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 font-mono tabular-nums">
               {lang === 'bn'
-                ? `গড় আয়: ${sortedAscending.length > 0 ? (lifetimeTotal / sortedAscending.length).toFixed(3) : '0.000'} KD`
-                : `Avg per entry: ${sortedAscending.length > 0 ? (lifetimeTotal / sortedAscending.length).toFixed(3) : '0.000'} KD`}
+                ? `গড়: ${sortedAscending.length > 0 ? (lifetimeTotal / sortedAscending.length).toFixed(3) : '0.000'} KD`
+                : `Avg: ${sortedAscending.length > 0 ? (lifetimeTotal / sortedAscending.length).toFixed(3) : '0.000'} KD`}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Rapid In-line Entry Form (Strictly Income only, no categories needed) */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
-        <div className="flex flex-wrap items-center gap-2 mb-3">
+      {/* Rapid In-line Entry Form */}
+      <div className="bg-white dark:bg-slate-900 rounded-xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xs no-print transition-colors">
+        <div className="flex items-center gap-2 mb-4">
           <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-            {lang === 'bn' ? 'নতুন অতিরিক্ত আয় এন্ট্রি করুন' : 'Add New Extra Income'}
+            {lang === 'bn' ? 'নতুন আয় এন্ট্রি' : 'Add New Extra Income'}
           </h3>
-          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-            {lang === 'bn' ? 'শুধুমাত্র আয়' : 'Income Only'}
-          </span>
         </div>
 
         <form onSubmit={handleAddIncome} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
