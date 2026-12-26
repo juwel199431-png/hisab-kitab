@@ -565,28 +565,25 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
           </h3>
         </div>
 
-        {borrowers.length === 0 ? (
+        {(() => {
+          const activeBorrowers = borrowers.filter((b) => getBdBorrowerBalance(b.id).remaining > 0.01);
+          return activeBorrowers.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center">
             <HandCoins className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
             <p className="text-xs font-bold text-slate-600 dark:text-slate-300">
-              {lang === 'bn' ? 'বাংলাদেশ ব্যাংক থেকে এখনো কোনো লোন এন্ট্রি করা হয়নি' : 'No BD bank loans recorded yet'}
-            </p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-              {lang === 'bn'
-                ? 'উপরের “লোন দিন (- ব্যাংক)” বাটনে ক্লিক করে প্রথম হিসাব যুক্ত করুন।'
-                : 'Click "Give Loan (- Bank)" above to record your first bank loan.'}
+              {lang === 'bn' ? 'কোনো বাকি ব্যাংক লোন নেই' : 'No unpaid BD bank loans'}
             </p>
             <button
               type="button"
               onClick={() => handleOpenLend()}
               className="mt-3 px-3.5 py-1.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-2xs cursor-pointer"
             >
-              {lang === 'bn' ? '+ প্রথম ব্যাংক লোন এন্ট্রি করুন' : '+ Record First Loan'}
+              {lang === 'bn' ? '+ নতুন লোন দিন' : '+ Give Loan'}
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {borrowers.map((borrower) => {
+            {activeBorrowers.map((borrower) => {
               const bal = getBdBorrowerBalance(borrower.id);
               const isCleared = bal.remaining <= 0.01;
               const recoveryPercent = bal.totalLent > 0 ? (bal.totalCollected / bal.totalLent) * 100 : 0;
@@ -708,16 +705,21 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
                       </span>
                     </div>
 
-                    {/* Individual Loans Breakdown (each loan shown separately) */}
-                    {(individualLoansByBorrower.get(borrower.id) || []).length > 0 && (
+                    {/* Individual Loans Breakdown (only unpaid loans shown) */}
+                    {(() => {
+                      const unpaidLoans = (individualLoansByBorrower.get(borrower.id) || []).filter(
+                        (l) => l.remaining > 0.0005
+                      );
+                      if (unpaidLoans.length === 0) return null;
+                      return (
                       <div className="space-y-1.5 pt-1">
                         <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
                           {lang === 'bn'
-                            ? `আলাদা লোনসমূহ (${(individualLoansByBorrower.get(borrower.id) || []).length}):`
-                            : `Individual Loans (${(individualLoansByBorrower.get(borrower.id) || []).length}):`}
+                            ? `আলাদা লোনসমূহ (${unpaidLoans.length}):`
+                            : `Individual Loans (${unpaidLoans.length}):`}
                         </span>
                         <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
-                          {(individualLoansByBorrower.get(borrower.id) || []).map((loan) => {
+                          {unpaidLoans.map((loan) => {
                             const hasDue = loan.remaining > 0.0005;
                             const reason =
                               loan.origin.tx.note?.trim() ||
@@ -768,7 +770,8 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
                           })}
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Quick Actions */}
                     <div className="grid grid-cols-3 gap-1.5 pt-1">
@@ -917,7 +920,8 @@ export const BdBankLoanTracker: React.FC<BdBankLoanTrackerProps> = ({
               );
             })}
           </div>
-        )}
+        );
+        })()}
       </div>
 
       {/* Audit Ledger Table */}

@@ -1005,15 +1005,17 @@ export const SavingsPortfolioView: React.FC = () => {
           </button>
         </div>
 
-        {data.loans.length === 0 ? (
+        {(() => {
+          const activeLoans = data.loans.filter((loan) => getLoanBalance(loan.id).remaining > 0.01);
+          return activeLoans.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 rounded-xl p-6 border border-slate-200 dark:border-slate-800 text-center text-slate-400 dark:text-slate-500 text-xs">
             {lang === 'bn'
-              ? 'বর্তমানে কোনো লোনের হিসাব নেই। প্রয়োজন হলে "+ নতুন লোন যোগ" বাটনে ক্লিক করে যুক্ত করুন।'
-              : 'No loans currently tracked. Click "+ Add Loan" to add one.'}
+              ? 'বর্তমানে কোনো বাকি লোন নেই।'
+              : 'No unpaid loans.'}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {data.loans.map((loan) => {
+            {activeLoans.map((loan) => {
               const isEditing = editingLoanId === loan.id;
               const loanBal = getLoanBalance(loan.id);
               const remaining = loanBal.remaining;
@@ -1193,7 +1195,8 @@ export const SavingsPortfolioView: React.FC = () => {
               );
             })}
           </div>
-        )}
+        );
+        })()}
 
         {/* Loan Repayments Invoices & Ledger Table */}
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden mt-4">

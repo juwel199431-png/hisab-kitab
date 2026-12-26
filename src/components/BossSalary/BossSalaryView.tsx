@@ -389,8 +389,9 @@ export const BossSalaryView: React.FC = () => {
   }, [data.transactions, lang]);
 
   const sourceFilteredLoans = useMemo(() => {
-    if (loanTrackerFilter === 'all') return bossLoanSummary.individualLoans;
-    return bossLoanSummary.individualLoans.filter((l) => l.origin.source === loanTrackerFilter);
+    const activeLoans = bossLoanSummary.individualLoans.filter((l) => l.remaining > 0.0005);
+    if (loanTrackerFilter === 'all') return activeLoans;
+    return activeLoans.filter((l) => l.origin.source === loanTrackerFilter);
   }, [bossLoanSummary.individualLoans, loanTrackerFilter]);
 
   // Per-person total summary (e.g. Emdad Bhai total, Kazi Juwel total) respecting active source tab
@@ -448,9 +449,10 @@ export const BossSalaryView: React.FC = () => {
 
   const filteredIndividualLoans = useMemo(() => {
     if (selectedPersonFilter === 'all') return sourceFilteredLoans;
-    return sourceFilteredLoans.filter(
+    const matches = sourceFilteredLoans.filter(
       (l) => l.origin.name.trim().toLowerCase() === selectedPersonFilter
     );
+    return matches.length > 0 ? matches : sourceFilteredLoans;
   }, [sourceFilteredLoans, selectedPersonFilter]);
 
   const unpaidIndividualLoans = useMemo(() => {
@@ -1042,7 +1044,7 @@ export const BossSalaryView: React.FC = () => {
         </div>
 
         {/* Separate Bank Card Loan Summary Strip (Outside Cash in Hand) */}
-        {bossLoanSummary.hasAnyCardLoan && (
+        {bossLoanSummary.cardTotalOutstanding > 0.0005 && (
           <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex items-center gap-2 font-bold text-sky-900 dark:text-sky-200">
               <CreditCard className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
@@ -1169,11 +1171,11 @@ export const BossSalaryView: React.FC = () => {
           <div className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
             {loanTrackerFilter === 'bank_card'
               ? lang === 'bn'
-                ? 'কোনো ব্যাংক কার্ড লোন নেই।'
-                : 'No Bank Card loans recorded yet.'
+                ? 'কোনো বাকি ব্যাংক কার্ড লোন নেই।'
+                : 'No unpaid Bank Card loans.'
               : lang === 'bn'
-              ? 'কোনো লোন রেকর্ড নেই।'
-              : 'No fund loans recorded yet.'}
+              ? 'কোনো বাকি লোন নেই।'
+              : 'No unpaid loans.'}
           </div>
         ) : (
           <div className="mt-3.5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

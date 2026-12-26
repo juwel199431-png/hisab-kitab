@@ -542,25 +542,22 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
             </p>
           </div>
           <span className="text-xs font-semibold px-2.5 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200">
-            {lang === 'bn' ? `মোট ${lenders.length}টি অ্যাকাউন্ট` : `${lenders.length} Accounts`}
+            {lang === 'bn' ? `বাকি ${activeLendersCount}টি` : `${activeLendersCount} Active`}
           </span>
         </div>
 
-        {lenders.length === 0 ? (
+        {(() => {
+          const activeLenders = lenders.filter((l) => getLenderBalance(l.id).remaining > 0.0001);
+          return activeLenders.length === 0 ? (
           <div className="bg-white dark:bg-slate-900 rounded-xl p-8 text-center border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400">
             <User className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
             <p className="text-sm font-bold text-slate-700 dark:text-slate-200">
-              {lang === 'bn' ? 'কোন ব্যক্তির লোন অ্যাকাউন্ট খোলা হয়নি' : 'No payable loan accounts yet'}
-            </p>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-              {lang === 'bn'
-                ? 'কারো কাছ থেকে ব্যক্তিগত লোন নিলে উপরের "+ নতুন লোন গ্রহণ" বাটনে ক্লিক করে এন্ট্রি দিন'
-                : 'Click "+ Record Borrowed Loan" above to add your first payable loan account.'}
+              {lang === 'bn' ? 'কোনো বাকি দেনা লোন নেই' : 'No unpaid payable loans'}
             </p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {lenders.map((lender) => {
+            {activeLenders.map((lender) => {
               const balance = getLenderBalance(lender.id);
               const isCleared = balance.remaining <= 0.0001;
               const progress =
@@ -684,16 +681,21 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
                       </div>
                     )}
 
-                    {/* Individual Loans Breakdown (each borrowed loan shown separately) */}
-                    {(individualLoansByLender.get(lender.id) || []).length > 0 && (
+                    {/* Individual Loans Breakdown (only unpaid loans shown) */}
+                    {(() => {
+                      const unpaidLoans = (individualLoansByLender.get(lender.id) || []).filter(
+                        (l) => l.remaining > 0.0005
+                      );
+                      if (unpaidLoans.length === 0) return null;
+                      return (
                       <div className="space-y-1.5 pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
                         <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block">
                           {lang === 'bn'
-                            ? `আলাদা লোনসমূহ (${(individualLoansByLender.get(lender.id) || []).length}):`
-                            : `Individual Loans (${(individualLoansByLender.get(lender.id) || []).length}):`}
+                            ? `আলাদা লোনসমূহ (${unpaidLoans.length}):`
+                            : `Individual Loans (${unpaidLoans.length}):`}
                         </span>
                         <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
-                          {(individualLoansByLender.get(lender.id) || []).map((loan) => {
+                          {unpaidLoans.map((loan) => {
                             const hasDue = loan.remaining > 0.0005;
                             const reason =
                               loan.origin.tx.note?.trim() ||
@@ -743,7 +745,8 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
                           })}
                         </div>
                       </div>
-                    )}
+                      );
+                    })()}
                   </div>
 
                   {/* Card Actions Footer */}
@@ -890,7 +893,8 @@ export const KuwaitPayableLoanTracker: React.FC = () => {
               );
             })}
           </div>
-        )}
+        );
+        })()}
       </div>
 
       {/* SECTION: Complete Payable Loans Transactions Ledger */}
